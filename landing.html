@@ -132,6 +132,32 @@ html:not([data-ayadati-app="on"]){background:#f6f7f0;color:#143c33}
 .faq-grid p{margin:0;font-size:.88rem;line-height:1.68;color:var(--m-muted)}
 @media(max-width:760px){.faq-grid{grid-template-columns:minmax(0,1fr)}}
 
+
+/* --- patient directory --- */
+.marketing-directory{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(16px,3vw,32px);align-items:center;margin:clamp(16px,3vw,30px) 0 0;padding:clamp(16px,3vw,30px);border:1px solid var(--m-line);border-radius:clamp(16px,3vw,22px);background:linear-gradient(180deg,#fffefa,#f7f9f1)}
+.directory-eyebrow{display:inline-flex;align-items:center;margin:0 0 7px;padding:3px 10px;border-radius:999px;background:var(--m-tint);color:#246353;font-size:.76rem;font-weight:700}
+.marketing-directory h2{margin:0;font-size:clamp(1.45rem,3.2vw,1.95rem);line-height:1.18;font-weight:700;color:var(--m-ink)}
+.directory-copy p{margin:6px 0 0;font-size:.98rem;line-height:1.7;color:var(--m-muted);max-width:56ch}
+.directory-note{margin-block-start:10px!important;padding-inline-start:10px;border-inline-start:3px solid var(--m-gold);font-size:.86rem!important;font-weight:500;color:var(--m-forest)!important}
+.dir-frame{max-width:420px;margin-inline:auto;border-radius:18px;padding:12px;background:radial-gradient(circle at 20% 8%,#1b5145,#103931);box-shadow:0 12px 30px #133b2c1f}
+.dir-frame-head{display:flex;align-items:center;gap:8px;padding:1px 2px 9px;color:#eaf1e6;font-size:.86rem;font-weight:700}
+.dir-frame-chip{margin-inline-start:auto;padding:2px 8px;border:1px solid #e6f7e926;border-radius:999px;font-size:.7rem;font-weight:500;color:#cfe0d3}
+.dir-search{display:flex;align-items:center;gap:7px;margin-block-end:9px;padding:7px 10px;border:1px solid #e6f7e92b;border-radius:11px;background:#fffef514;color:#cfe0d3;font-size:.78rem}
+.dir-search svg{flex:none;width:15px;height:15px}
+.dir-card{border-radius:14px;padding:12px;background:#fffefa;border:1px solid #e7eee1}
+.dir-card-top{display:flex;gap:9px;align-items:center}
+.dir-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:var(--m-tint);color:#246353;font-size:.95rem;font-weight:700}
+.dir-card-top div{min-width:0}
+.dir-spec{display:block;font-size:.72rem;color:var(--m-muted)}
+.dir-card-top b{display:block;font-size:.95rem;line-height:1.2;color:var(--m-ink)}
+.dir-card-top small{display:block;font-size:.76rem;color:var(--m-muted)}
+.dir-facts{display:grid;gap:4px;margin:9px 0 0;font-size:.76rem;color:var(--m-muted)}
+.dir-facts p{display:flex;gap:6px;align-items:center;margin:0}
+.dir-facts svg{flex:none;width:13px;height:13px;opacity:.85}
+.dir-rating{color:#7c8d83}
+.dir-cta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-block-start:10px;padding:7px 11px;border-radius:10px;background:var(--m-forest);color:#fffefa;font-size:.82rem;font-weight:700}
+@media(max-width:760px){.marketing-directory{grid-template-columns:minmax(0,1fr)}}
+
 /* --- scroll reveal (JS adds .motion; without it everything stays visible) --- */
 html.motion .doctor-marketing [data-reveal]{opacity:0;transform:translateY(12px)}
 html.motion .doctor-marketing [data-reveal].is-in{opacity:1;transform:none;transition:opacity .55s ease var(--reveal-delay,0ms),transform .55s ease var(--reveal-delay,0ms)}
@@ -274,6 +300,30 @@ body{margin:0}*{box-sizing:border-box}a{touch-action:manipulation}</style></head
         <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8 10h8m-8 4h6m-6 4h4"/></svg><div><h3>شاشة للاستقبال وطابور مباشر</h3><p>تضيف فريق الاستقبال لعيادتك، وكل موظف يدخل بحسابه. الوصول والدور بيتحدّثوا في نفس الطابور.</p></div></article>
         <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h3>الإلغاء وعدم الحضور</h3><p>الموعد بيتحرّر لو اتلغى، أو الاستقبال أكّد الوصول، أو وقته عدى. عدم الحضور بيتسجّل بشكل منفصل.</p></div></article>
         <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9h6v12m2 0V3h6v18M7 13h2m-2 4h2m6-10h2m-2 4h2m-2 4h2"/></svg><div><h3>أكتر من عيادة من حساب واحد</h3><p>تبدّل بين فروعك من غير ما تخرج وتسجّل دخول تاني. كل فرع له طابوره واستقباله، والإجماليات بتظهر مع بعض.</p></div></article>
+      </div>
+    </section>
+
+    <section class="marketing-directory" aria-labelledby="directory-title" data-reveal>
+      <div class="directory-copy">
+        <p class="directory-eyebrow">بعد التسجيل</p>
+        <h2 id="directory-title">عيادتك بتظهر في دليل المرضى</h2>
+        <p>أول ما تسجّل عيادتك، بتظهر في دليل الأطباء جوه المنصة، من غير مراجعة ولا انتظار. المريض يفتح الدليل من غير حساب، ويدوّر بالاسم أو التخصص أو المنطقة، ويشوف التخصص والعنوان والمواعيد، ويحجز من الكارت نفسه.</p>
+        <p class="directory-note">مش وعد بمرضى. الوعد إن عيادتك تبان في الدليل، والدليل لسه في أوله.</p>
+      </div>
+      <div class="directory-preview" aria-hidden="true">
+        <div class="dir-frame">
+          <div class="dir-frame-head"><span>دليل الأطباء</span><span class="dir-frame-chip">اعثر على طبيبك</span></div>
+          <div class="dir-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><span>اسم الطبيب أو المنطقة</span></div>
+          <article class="dir-card">
+            <div class="dir-card-top"><span class="dir-avatar">أ</span><div><span class="dir-spec">باطنة</span><b>د. أحمد سامي</b><small>عيادة النور</small></div></div>
+            <div class="dir-facts">
+              <p class="dir-rating">لا يوجد تقييم بعد</p>
+              <p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.4-7-11a7 7 0 1 1 14 0c0 5.6-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>المهندسين، الجيزة</span></p>
+              <p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><span class="ltr" dir="ltr">٩:٠٠ - ٥:٠٠</span> · الكشف ٢٠ دقيقة</span></p>
+            </div>
+            <div class="dir-cta"><span>احجز مع الطبيب</span><span aria-hidden="true">←</span></div>
+          </article>
+        </div>
       </div>
     </section>
 
