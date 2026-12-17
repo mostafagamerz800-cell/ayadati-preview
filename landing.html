@@ -24,7 +24,7 @@
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html#organization","name":"عيادتي حالًا","alternateName":"Ayadati Halan","url":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html","logo":"https://mostafagamerz800-cell.github.io/ayadati-preview/doctor-landing-logo.png"},{"@type":"SoftwareApplication","@id":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html#product","name":"عيادتي حالًا","alternateName":"Ayadati Halan","url":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html","description":"عيادتي حالًا للأطباء في مصر: حجوزات أونلاين، شاشة استقبال وطابور مباشر، إدارة المواعيد الملغاة وعدم الحضور، وتقارير وفروع متعددة من حساب واحد.","inLanguage":"ar-EG","operatingSystem":"Web","applicationCategory":"BusinessApplication","publisher":{"@id":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html#organization"},"image":"https://mostafagamerz800-cell.github.io/ayadati-preview/doctor-landing-share.png"},{"@type":"WebSite","@id":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html#website","name":"عيادتي حالًا","url":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html","inLanguage":"ar-EG","publisher":{"@id":"https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html#organization"}}]}</script>
     <style>html:not([data-ayadati-app="on"]) #root,html:not([data-ayadati-app="on"]) #clinic-boot,html[data-ayadati-app="on"] #marketing-site{display:none!important}
 html:not([data-ayadati-app="on"]){background:#f6f7f0;color:#143c33}
-.doctor-marketing{--m-ink:#143c33;--m-muted:#48665a;--m-line:#d9e5d8;--m-card:#fffefa;min-height:100svh;color:var(--m-ink);background:#f6f7f0;font-family:Tajawal,Tahoma,Arial,sans-serif}
+.doctor-marketing{--m-ink:#143c33;--m-muted:#48665a;--m-line:#d9e5d8;--m-card:#fffefa;--m-canvas:#f6f7f0;--m-forest-deep:#103931;--m-forest:#174a3e;--m-green:#256556;--m-gold:#f1cf89;--m-gold-soft:#efd290;--m-tint:#e5efe3;min-height:100svh;color:var(--m-ink);background:#f6f7f0;font-family:Tajawal,Tahoma,Arial,sans-serif}
 .marketing-shell{box-sizing:border-box;width:min(100%,1184px);margin-inline:auto;padding:clamp(13px,3vw,29px) clamp(13px,4vw,40px) 18px}
 .marketing-brand{display:flex;gap:10px;align-items:center;margin:0 0 13px;font-size:1.16rem;line-height:1.15;font-weight:700}
 .marketing-brand img{display:block;object-fit:contain;background:#edf2e7;border:1px solid var(--m-line);border-radius:13px;padding:4px;box-sizing:border-box}
@@ -38,18 +38,100 @@ html:not([data-ayadati-app="on"]){background:#f6f7f0;color:#143c33}
 .marketing-intro{font-size:clamp(1rem,1.9vw,1.2rem);line-height:1.62;margin:10px 0 17px;color:#f3f7ec;max-width:43ch}
 .marketing-cta{display:inline-flex;align-items:center;justify-content:space-between;gap:22px;min-height:48px;box-sizing:border-box;border-radius:14px;background:#f1cf89;color:#163d32;text-decoration:none;font-size:1rem;font-weight:700;padding:8px 17px}
 .marketing-cta:hover{background:#f8dfa9;color:#102f27}.marketing-cta:focus-visible{outline:3px solid #fffefa;outline-offset:3px}
+.marketing-price{display:flex;align-items:center;gap:7px;margin:11px 0 0;font-size:.88rem;font-weight:500;color:#d6e6d9}
+.marketing-price::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--m-gold)}
 .marketing-flow{width:min(100%,340px);justify-self:center;border:1px solid #e6f7e92f;border-radius:22px;padding:11px 15px;background:#fffef516;box-sizing:border-box}
 .marketing-flow-head,.marketing-flow-row{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:.92rem}
-.marketing-flow-row{border-block-start:1px solid #e6f7e92b;min-height:33px}.marketing-flow-row i{margin-inline-start:auto;width:7px;height:7px;border-radius:50%;background:#efd290}
+.hero-now{padding:11px 0 5px;text-align:center}
+.hero-now span{display:block;font-size:.78rem;color:#cfe0d3}
+.hero-now b{display:block;margin-block-start:2px;font-size:3.05rem;line-height:1.06;font-weight:700;color:var(--m-gold-soft)}
+.hero-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding-block:8px;border-block-start:1px solid #e6f7e92b}
+.hero-meta span{padding:2px 9px;border:1px solid #e6f7e926;border-radius:999px;background:#eeefd41a;font-size:.74rem;color:#cfe0d3}
+.hero-next{padding-block-start:9px;border-block-start:1px solid #e6f7e92b;font-size:.78rem;font-weight:700;text-align:center;color:#f6e0ae}
+.flow-chip{display:inline-flex;align-items:center;gap:5px;margin-inline-start:auto;padding:2px 7px;border:1px solid #e6f7e926;border-radius:999px;font-size:.72rem;color:#cfe0d3}
+.flow-chip i{width:5px;height:5px;border-radius:50%;background:#efd290}
 .marketing-flow-mark,.marketing-flow-row span{display:grid;place-items:center;flex:none;width:29px;height:29px;border:1px solid #e6f7e932;border-radius:10px;background:#eeefd420;color:#f1cd8b}
 .marketing-flow-mark svg,.marketing-grid svg{width:20px;height:20px}.marketing-flow-head b{font-size:1rem}
-.marketing-points{margin:clamp(15px,3vw,28px) 0 0}.marketing-points h2{margin:0 0 8px;font-weight:700;font-size:clamp(1.32rem,2.6vw,1.6rem);color:inherit}
+.marketing-points{margin:clamp(15px,3vw,28px) 0 0}.marketing-points h2{margin:0 0 8px;font-weight:700;font-size:clamp(1.45rem,3.2vw,1.95rem);color:inherit}
 .marketing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .marketing-grid article{display:flex;gap:10px;align-items:flex-start;min-width:0;border:1px solid var(--m-line);border-radius:16px;background:var(--m-card);padding:11px 12px}
 .marketing-grid svg{flex:none;box-sizing:content-box;padding:7px;border-radius:10px;background:#e5efe3;color:#246353}
 .marketing-grid h3{margin:1px 0 3px;font-size:1.02rem;line-height:1.24;font-weight:700;color:inherit}.marketing-grid p,.marketing-footer{margin:0;color:var(--m-muted);font-size:.88rem;line-height:1.48}
 .marketing-footer{display:flex;gap:6px 13px;flex-wrap:wrap;border-block-start:1px solid var(--m-line);padding-block-start:9px;margin-block-start:19px}
 @media(max-width:640px){.marketing-hero{grid-template-columns:minmax(0,1fr);gap:13px;padding:19px 15px}.marketing-hero h1{font-size:clamp(1.83rem,7.25vw,2.6rem)}.marketing-intro{margin-block-end:11px}.marketing-flow{display:none}.marketing-grid{grid-template-columns:minmax(0,1fr)}.marketing-points{margin-top:15px}}
+
+/* --- brand identity band --- */
+.marketing-identity{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr);grid-template-areas:"lock pillars" "tag pillars";align-items:center;gap:6px clamp(16px,3vw,36px);margin:clamp(14px,2.6vw,24px) 0 0;padding:clamp(16px,2.8vw,26px) clamp(16px,3vw,30px);border:1px solid var(--m-line);border-block-start:3px solid var(--m-gold);border-radius:18px;background:var(--m-card)}
+.identity-lock{grid-area:lock;display:flex;align-items:center;gap:11px}
+.identity-lock img{display:block;width:54px;height:54px;object-fit:contain;background:var(--m-canvas);border:1px solid var(--m-line);border-radius:15px;padding:5px;box-sizing:border-box}
+.identity-name{margin:0;font-size:1.5rem;font-weight:700;line-height:1.12;color:var(--m-ink)}
+.identity-latin{margin:3px 0 0;font-size:.7rem;font-weight:700;letter-spacing:.16em;color:var(--m-muted);text-align:right}
+.identity-tagline{grid-area:tag;align-self:start;margin:5px 0 0;font-size:clamp(1rem,1.8vw,1.1rem);font-weight:700;color:var(--m-forest)}
+.identity-tagline::before{content:"";display:inline-block;width:16px;height:2px;margin-inline-end:7px;vertical-align:middle;background:var(--m-gold);border-radius:2px}
+.identity-pillars{grid-area:pillars;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
+.identity-pillars li{padding-inline:clamp(9px,1.6vw,16px);border-inline-start:1px solid var(--m-line)}
+.identity-pillars li:first-child{border:0;padding-inline-start:0}
+.identity-pillars b{display:block;margin-block-end:3px;font-size:.99rem;font-weight:700;color:var(--m-forest)}
+.identity-pillars span{display:block;font-size:.85rem;line-height:1.55;color:var(--m-muted);text-wrap:balance}
+
+/* --- queue motion --- */
+.marketing-motion{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:clamp(14px,3vw,34px);margin:clamp(14px,2.6vw,24px) 0 0;border-radius:clamp(18px,3.4vw,28px);padding:clamp(18px,4vw,40px);color:#fffefa;background:linear-gradient(155deg,#1b5145 0%,#174a3e 38%,#103931 100%);box-shadow:0 15px 40px #133b2c1a}
+.marketing-motion::after{content:"";position:absolute;z-index:-1;width:320px;aspect-ratio:1;inset-inline-start:-130px;inset-block-end:-190px;border-radius:50%;border:1px solid #eef4e62b;box-shadow:0 0 0 24px #edf5e20c,0 0 0 55px #edf5e20a;pointer-events:none}
+.motion-copy h2{margin:0;font-size:clamp(1.45rem,3.2vw,1.95rem);line-height:1.18;font-weight:700;color:#fffefa}
+.motion-lead{margin:8px 0 12px;font-size:clamp(.95rem,1.7vw,1.05rem);line-height:1.6;color:#dce9dd;max-width:44ch}
+.motion-steps{list-style:none;margin:0;padding:0}
+.motion-steps li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-block-start:1px solid #e6f7e920;opacity:.7;transition:opacity .35s ease}
+.motion-steps li:first-child{border-block-start:0}
+.motion-steps li.is-on{opacity:1}
+.step-num{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid #e6f7e93d;border-radius:9px;font-size:.85rem;font-weight:700;color:#b7cbbd;transition:background .35s ease,color .35s ease,border-color .35s ease}
+.motion-steps li.is-on .step-num{background:var(--m-gold);border-color:var(--m-gold);color:#163d32}
+.motion-steps b{display:block;font-size:.97rem;font-weight:700;line-height:1.35;color:#f6faf2}
+.motion-steps p{margin:1px 0 0;font-size:.86rem;line-height:1.5;color:#c3d6c8}
+.motion-demo{width:100%;max-width:360px;justify-self:center;border:1px solid #e6f7e92f;border-radius:20px;padding:11px 14px 12px;background:#fffef512;box-sizing:border-box}
+.demo-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block-end:9px;border-block-end:1px solid #e6f7e92b}
+.demo-top b{font-size:.97rem;font-weight:700;color:#fffefa}
+.demo-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #e6f7e92b;border-radius:999px;background:#eeefd41a;font-size:.72rem;color:#cfe0d3}
+.demo-chip i{width:5px;height:5px;border-radius:50%;background:#efd290}
+.demo-list{list-style:none;margin:0;padding:0}
+.demo-row{display:flex;align-items:center;gap:9px;min-height:42px;padding:4px 0;border-block-end:1px solid #e6f7e91f;transition:opacity .26s ease}
+.demo-row:last-child{border-block-end:0}
+.demo-num{display:grid;place-items:center;flex:none;width:26px;height:26px;border:1px solid #e6f7e932;border-radius:8px;background:#eeefd420;color:#f1cd8b;font-size:.78rem;font-weight:700;transition:background .3s ease,color .3s ease,border-color .3s ease}
+.demo-row b{flex:1;min-width:0;font-size:.9rem;font-weight:700;color:#f4f8ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-state{display:grid;flex:none;min-width:5.6em;text-align:center;font-size:.72rem;font-weight:700;color:#cfe0d3}
+.demo-state span{grid-area:1/1;padding:3px 6px;border:1px solid #e6f7e926;border-radius:999px;background:#eeefd41a;opacity:0;transition:opacity .3s ease}
+.demo-row[data-state="booked"] .demo-state span:nth-child(1),.demo-row[data-state="arrived"] .demo-state span:nth-child(2),.demo-row[data-state="served"] .demo-state span:nth-child(3){opacity:1}
+.demo-row[data-state="arrived"] .demo-num{border-color:#f1cf8959;color:#f6e0ae}
+.demo-row[data-state="served"] .demo-num{background:var(--m-gold);border-color:var(--m-gold);color:#163d32}
+.demo-row[data-state="served"] .demo-state span{background:#f1cf8924;border-color:#f1cf8959;color:#f6e0ae}
+.demo-foot{padding-block-start:9px;border-block-start:1px solid #e6f7e92b;font-size:.76rem;line-height:1.5;color:#cfe0d3;transition:opacity .26s ease}
+.motion-demo[data-fade] .demo-row,.motion-demo[data-fade] .demo-foot{opacity:.3}
+
+/* --- trust --- */
+.marketing-trust{margin:clamp(16px,3vw,30px) 0 0;padding:clamp(15px,3vw,30px);border:1px solid var(--m-line);border-radius:clamp(16px,3vw,22px);background:linear-gradient(180deg,#fffefa,#f7f9f1)}
+.trust-head h2{margin:0;font-size:clamp(1.45rem,3.2vw,1.95rem);line-height:1.18;font-weight:700;color:var(--m-ink)}
+.trust-lead{margin:6px 0 14px;font-size:.98rem;line-height:1.6;color:var(--m-muted);max-width:56ch}
+.trust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.trust-grid article{padding:12px 13px;border:1px solid var(--m-line);border-radius:15px;background:#fffefa}
+.trust-mark{display:grid;place-items:center;width:30px;height:30px;margin-block-end:7px;border-radius:9px;background:var(--m-tint);color:#246353}
+.trust-mark svg{width:18px;height:18px}
+.trust-grid h3{margin:0 0 3px;font-size:1rem;font-weight:700;color:var(--m-ink)}
+.trust-grid p{margin:0;font-size:.87rem;line-height:1.6;color:var(--m-muted)}
+.trust-note{margin:12px 0 0;padding-inline-start:10px;border-inline-start:3px solid var(--m-gold);font-size:.86rem;line-height:1.55;font-weight:500;color:var(--m-forest)}
+
+/* --- scroll reveal (JS adds .motion; without it everything stays visible) --- */
+html.motion .doctor-marketing [data-reveal]{opacity:0;transform:translateY(12px)}
+html.motion .doctor-marketing [data-reveal].is-in{opacity:1;transform:none;transition:opacity .55s ease var(--reveal-delay,0ms),transform .55s ease var(--reveal-delay,0ms)}
+@media(prefers-reduced-motion:reduce){html.motion .doctor-marketing [data-reveal]{opacity:1;transform:none;transition:none}}
+
+@media(max-width:760px){
+.marketing-identity{grid-template-columns:minmax(0,1fr);grid-template-areas:"lock" "tag" "pillars";gap:9px}
+.identity-pillars{grid-template-columns:minmax(0,1fr)}
+.identity-pillars li{padding:7px 0 0;margin-block-start:7px;border-inline-start:0;border-block-start:1px solid var(--m-line)}
+.identity-pillars li:first-child{margin-block-start:0;padding-block-start:0;border-block-start:0}
+.marketing-motion{grid-template-columns:minmax(0,1fr)}
+.motion-demo{max-width:none}
+.trust-grid{grid-template-columns:minmax(0,1fr)}
+}
 </style><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#103931"><style>/* tajawal-arabic-400-normal */
 @font-face {
   font-family: 'Tajawal';
@@ -120,25 +202,120 @@ body{margin:0}*{box-sizing:border-box}a{touch-action:manipulation}</style></head
         <h1 id="marketing-title">نظّم حجوزات عيادتك <strong>ودور كل مريض.</strong></h1>
         <p class="marketing-intro">المريض يحجز أونلاين ويعرف رقم دوره. الاستقبال يسجّل وصوله، وأنت تشوف الطابور بيتحدّث من شاشة العيادة.</p>
         <a class="marketing-cta" id="marketing-enter" href="./?v=7ff209e#/">افتح التطبيق <span aria-hidden="true">←</span></a>
+        <p class="marketing-price">بتدفع على الحجز المؤكد بس.</p>
         <noscript><p>فتح التطبيق يحتاج JavaScript.</p></noscript>
       </div>
       <div class="marketing-flow" aria-hidden="true">
-        <div class="marketing-flow-head"><span class="marketing-flow-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-5 4 10 2-5h7"/><path d="M20 5c-2-2-6-2-8 1C10 3 6 3 4 5"/></svg></span><b>رحلة الموعد</b></div>
-        <div class="marketing-flow-row"><span>١</span><b>المريض يحجز</b><i></i></div>
-        <div class="marketing-flow-row"><span>٢</span><b>الاستقبال يسجّل الوصول</b><i></i></div>
-        <div class="marketing-flow-row"><span>٣</span><b>الدكتور ينادي الدور</b><i></i></div>
+        <div class="marketing-flow-head"><span class="marketing-flow-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-5 4 10 2-5h7"/><path d="M20 5c-2-2-6-2-8 1C10 3 6 3 4 5"/></svg></span><b>شاشة العيادة</b><span class="flow-chip"><i></i>مباشر</span></div>
+        <div class="hero-now"><span>الدور الحالي</span><b>١٢</b></div>
+        <div class="hero-meta"><span>في الكشف: ١</span><span>في الانتظار: ٢</span></div>
+        <div class="hero-next">الدور الجاي: ١٣</div>
       </div>
     </section>
+
+    <section class="marketing-identity" aria-labelledby="identity-name" data-reveal>
+      <div class="identity-lock">
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAKiUlEQVR4nO2aaWwc5RnHn3fuc2d2Zy97Y8dOHK+d2LsJ8doJxAQnVEpALQVKJXpAgaql6vWlUitR9UP5UFUVlaBCIFo1qK2KVDUlkFJUjjb0onyBxCaxTQ4oOXysj7W9M7uzc7z94F1nbXzN2jlo9yetdrTzPs/7PP99r3nfAahSpUqVKlWq/L+C1mSJZy/FUEBjQtpnSVl6gOSYFCAE2LIv2rr+nJ2e/HludPw9y7I8uWc5DnGRYJIKKl9HPPcZRJIqxhjAsc+6U/rPC6MTz2ZHx0ZmY0EAGFecRgVWsxWKAcXHNdY9RcjS5yCfP25P679yjHwfxq5J8dwmQhRuJyT+Hrdgv2ddGL5r+vylk3O1LhOvsjG2k4pFXyIZKmJnjRfwjP6CZeTPEBTJUjzbRsjSfYhndzgz+nPm+xe+pk9kplbyuX6gWc18dbU7wvt2Yy2VeFEMa2GSJBctzskS629t+mp4/41YS7T+gKLIeX7KoUgStOTWR0P7b8SBbc3fFhQfv5hPgiBADAVCgVTi+dC+3VjZGNu5lM/1ZS75mqTWswv7mzd9+iP3yz9lyJFgJHhzp6Pt2Po0TdPzywMARZHg3771ieDeTixFgtGl/c4PSd3S+Mngvt1Yqb9KIgh+RQ7v243VpoY75gW4FGVJcj5J1LpTunZD2zNzIgAASZLgT7Y+rnV3mLzikxbaLem3iL+p4fbQ/t1YCKi+CtNaHSRJQqAj8WJwZ+L5hUGsSLkIe1K6tjPxDE1TQCAEanvrT4N7Oy1B9cmV+tV2tv1W60z+mSSJ1duCx0FQCgcjwramYb13MKCPT056Hn2L5TmfJImJljRkjacc29HpoPp9o3dQ0Scy05X6FPyKT0y2TOX6z8WyI+lLXvJaNYH2+A+1ru1vrslJqSUosqzt6cChvV1Y0vxq+b1K0Tra3wgkWn+yJifLEbppZ1ptbrgfANYWbNGWV2ReUH3ievlT441fDN3UMeXFlPJSmGSZYKHgDHqxWZRiE89NzeQAoLguWPsk7hjmSYYhPQ2EngRAgFySQLa3sJZzWPzX1yF5AADbKuiOg10vNp6GTMdxCBuD6imqchY2c4xXTt5D12B4IUoRhKecvAmQM/9GyfwBAKjsX7tiNrNlCJE/aOdy//ZeySpRN9cfDHV3zNAMU9GIJag+kWbZVYuOEAIxoKpoFa2AZhkU6u6YUTbXH/QSk6cWkB8eexUhQhJikb3FCFdtSzMMktril+RNG76wom3xnhgMBOUbtk7ymhpc0qb4mxCL3AoEIZnDY6+uOijwKoBu2IWh9N3MxthfeVliAOOVRSglUxu5ySTAh/zKY5woUMvaFps9F4s8ahQs4DZEH13SN8bA+ySO2Rh7xbo48qm8bngapD2vG7Pvn/+DmzP+JLZteYvlOXJFETAGiqYRGQ39ksiZbwBBcEJ9zeeXrmPWlxwJhkGRHiazuSPIJz0sBAOhj4wHGAMvCqTY1vyWm80dzX5w8ainfMCrAIDAtm3InTx7B0lRhJRo+SeziAgEQoCKHwIhEOtqbiU4eovRN9hTOD90gI6EnuVEYc6OIAigaBqVkgIAYOuiTzkzxpGZ3oE7cTZ/hKuPPklR5JxfhBDwkkj7ki3HAAD0k6fvsm3b84LK+2BW2gyRJVra3vq2VbCy+omBPWY+7wAACIrMS9u2nDYdm0WAAAC5lCSEnQvD900Onvs1zTJISbWPueNT35noP3MIAEDZXH8b7fc9MPH2yXtcF4McCYaEbVtGs72DYX1sIi2GtYjQ1jzs5nKG42IDACgAVKBYJuxa1in9xMB208hZlewMVTSaI4QAl0RIth63LGu6JALFMoQQCd7gIqAAz05QBEAuN5zutS0bA8agNNbt5xpir2XefIewLRurHe0fuCy90Tx1NmqMTYyEO7f/0bJsc/Kdd+8GNCujGA1txgwdQhiXdpQwIOQU0hPHC0bOrnRbrOIF+JwIPomWEq3HrUIho/cO3lxqCctBMwxSU+1D9njmEey4k2RN6DBgDO60fsidyDzONNUfN949HdHT46Nr2e9bVR5rMp4TQaalZLzXMq0xvW/wFjOXdxBBAC4PvHRdTEjdVL+PqIu+jgEAhtJ3OlPZf9HxhhEHA5BZ49DE8VMPzrNfYcaoFI+D4MK6MSCEQJ+esbInBhI0SwfF9vgxlmNJ7LqXA1xECOPSyDFUsEYJx7X180NHp0fSo3g6+zRBkWBeHP4uXji7lPws/FwPlFZqok+mw92pQX/X9jdYjiWLNxczAAAAtbFuj7+p4bbSz0LQHwy2N3/vKoR8OZR1c1TWHcRky7uWaQ0bvf37zLzpXOl+vBbW1AXKKe8O+omBdpphasREy+sMxxGrWjFeI9ZNAIB5IhT03v42imFrpUT8LwzHXrcirKsAAPNFMPr62yiWrZXbW15jr1MR1l0AgMsiZKdmCkbvQBvJMfVSe/yV61WEyig/uFjiEKM0O0iKjwl3d57RUonXGK64H/A/IcIqmCfCzalzWmfiletJhIojEIP+AKMFbkMs04wL5mlrLPNSdmxiYtFKilOkpPhYIRnvd/LmmZkTgwcKpule6ynSswAURYIS3/RNMhJ8ws3lzxI2PuVSqI3guUZndPwbUwPnnrTtj+5JLBBh0M4VBrO9/QcLZuGai+AJf8umh4I9XdgXizaVjsQpigQ5FmkO9uzCgXjTAwCw0pjAhm9OfaClki+z11F3WBFe9QmhW7qwUlebWOy+XFezI9TThTlZYgFgeRFUHxvp7vxQSyVfZthrJ4KnaZAOqN3YcsaModHexWaB/MjYO2C7Bh1QdizlY26KzEybet/AFopjt8nJ+NG5KfIq4+1cgEARt1A4b9n2/Kex4rVt2UC4eJLkmLrl/JSLYPQNbCE5dofU1vwbivJ0ULUueBKAtOx+iufaWZ4jAC4359I3zbEEpsiYo+f6V/JVetydyUyb2d6BJiQL90obaz9RdOgxjcrxti0+Ov6267quUB+7FwDmNjxK32JD7f3YxdnCeKYowApNuiiCkZkxnKGxL5HR0O8omrq+ZwR5Q00itP9G7G/Z/BDvkziGZQneJ3OBrc0Paz27sNpY5+3QpHRU7lekcE8XFjRV9WS/Rrx1OoRg5sJQL4FQgtpY+w+5JvQLbNuAKAqcgjWG84XzpKZ8hR1O/93M5T3N765ZMJALLqKZMABkvKdSGd4EKCYzdf5SHz0yprIBJYZJ0k847qQ5kblIizwntsc/lBPNh+HE4F1m3sSeFjkIANDVedtvbSzTPCVV4UPdnSPBrsTzLMeilcqXdQElfMsuzPsVaUWbdaSyx+HyHd4F64FsZiqX6xtsQAy3R040/55lWbSaR2CuJvxlbFr/saaz2Xl1fNyY2yBVfXyouzOtdbYfZsqP0xd5kVIKa5Hgvl3YtyHaNlfmY82cCIoQ6k6l/Z3JY3zpZagFyLFoPNSzC2uJ+CPltleLK1fb5aNrVmzZfAR47oAzNfMzZ2r6MLadDMGyjYTf9y1KEnqckfEHp997/9BiT5FXmisrd1EEmqZB3BBN0eHAjwhB2E+QBDiWBc509jHzwsiPs+nx9BWNo0qVKlWqVKlSZRH+C3dfMyRWTzXlAAAAAElFTkSuQmCC" alt="" width="54" height="54" />
+        <div class="identity-words">
+          <p class="identity-name" id="identity-name">عيادتي حالًا</p>
+          <p class="identity-latin" lang="en" dir="ltr">AYADATI HALAN</p>
+        </div>
+      </div>
+      <p class="identity-tagline">حجز منظّم، وطابور واضح.</p>
+      <ul class="identity-pillars">
+        <li><b>وضوح</b><span>الطابور قدام عينك، مش في ورق.</span></li>
+        <li><b>بساطة</b><span>الاستقبال يسجّل الوصول، والدكتور ينادي الرقم.</span></li>
+        <li><b>صراحة</b><span>اللي على الصفحة هو اللي في التطبيق.</span></li>
+      </ul>
+    </section>
+
+    <section class="marketing-motion" aria-labelledby="motion-title">
+      <div class="motion-copy" data-reveal>
+        <p class="marketing-kicker">الطابور خطوة بخطوة</p>
+        <h2 id="motion-title">شوف الطابور بيتحرك</h2>
+        <p class="motion-lead">تلات خطوات، وكلها بتحدّث نفس الشاشة: المريض يحجز، الاستقبال يسجّل وصوله، والدكتور ينادي الرقم.</p>
+        <ol class="motion-steps">
+          <li data-step="1"><span class="step-num">١</span><div><b>المريض يحجز</b><p>الموعد يتقفل على اسمه، وما يظهرش لحد تاني.</p></div></li>
+          <li data-step="2"><span class="step-num">٢</span><div><b>الاستقبال يسجّل الوصول</b><p>المريض يدخل الطابور برقمه، والانتظار يبان للعيادة كلها.</p></div></li>
+          <li data-step="3"><span class="step-num">٣</span><div><b>الدكتور ينادي الدور</b><p>الرقم يتقدّم، واللي بعده يبقى جاهز.</p></div></li>
+        </ol>
+      </div>
+      <div class="motion-demo" aria-hidden="true" data-demo>
+        <div class="demo-top"><b>طابور العيادة</b><span class="demo-chip"><i></i>مثال توضيحي</span></div>
+        <ul class="demo-list">
+          <li class="demo-row" data-state="served"><span class="demo-num">١٢</span><b>مريم س.</b><span class="demo-state"><span>محجوز</span><span>تم الوصول</span><span>في الكشف</span></span></li>
+          <li class="demo-row" data-state="arrived"><span class="demo-num">١٣</span><b>أحمد ع.</b><span class="demo-state"><span>محجوز</span><span>تم الوصول</span><span>في الكشف</span></span></li>
+          <li class="demo-row" data-state="booked"><span class="demo-num">١٤</span><b>سارة م.</b><span class="demo-state"><span>محجوز</span><span>تم الوصول</span><span>في الكشف</span></span></li>
+        </ul>
+        <div class="demo-foot"><span class="demo-foot-text">الدكتور نادى ١٢. الدور الجاي: ١٣.</span></div>
+      </div>
+    </section>
+
     <section class="marketing-points" aria-labelledby="marketing-points-title">
       <h2 id="marketing-points-title">إيه اللي تقدر تعمله؟</h2>
       <div class="marketing-grid">
-        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 6 2 2 4-4"/></svg><div><h3>حجز أونلاين</h3><p>المريض يختار من مواعيدك المتاحة، والموعد المحجوز ما يظهرش لحد تاني.</p></div></article>
-        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8 10h8m-8 4h6m-6 4h4"/></svg><div><h3>شاشة للاستقبال وطابور مباشر</h3><p>تضيف فريق الاستقبال لعيادتك، وكل موظف يدخل بحسابه. الوصول والدور بيتحدّثوا في نفس الطابور.</p></div></article>
-        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h3>الإلغاء وعدم الحضور</h3><p>الموعد بيتحرّر لو اتلغى، أو الاستقبال أكّد الوصول، أو وقته عدى. عدم الحضور بيتسجّل بشكل منفصل.</p></div></article>
-        <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9h6v12m2 0V3h6v18M7 13h2m-2 4h2m6-10h2m-2 4h2m-2 4h2"/></svg><div><h3>أكتر من عيادة وتقارير للحجوزات</h3><p>تبدّل بين فروعك من حساب واحد. كل فرع له طابوره واستقباله، والإجماليات بتظهر مع بعض. وفي لوحة الإدارة تقدر تقارن الفترات وتنزّل التقرير.</p></div></article>
+        <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 6 2 2 4-4"/></svg><div><h3>حجز أونلاين</h3><p>المريض يختار من مواعيدك المتاحة، والموعد المحجوز ما يظهرش لحد تاني.</p></div></article>
+        <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8 10h8m-8 4h6m-6 4h4"/></svg><div><h3>شاشة للاستقبال وطابور مباشر</h3><p>تضيف فريق الاستقبال لعيادتك، وكل موظف يدخل بحسابه. الوصول والدور بيتحدّثوا في نفس الطابور.</p></div></article>
+        <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h3>الإلغاء وعدم الحضور</h3><p>الموعد بيتحرّر لو اتلغى، أو الاستقبال أكّد الوصول، أو وقته عدى. عدم الحضور بيتسجّل بشكل منفصل.</p></div></article>
+        <article data-reveal><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9h6v12m2 0V3h6v18M7 13h2m-2 4h2m6-10h2m-2 4h2m-2 4h2"/></svg><div><h3>أكتر من عيادة من حساب واحد</h3><p>تبدّل بين فروعك من غير ما تخرج وتسجّل دخول تاني. كل فرع له طابوره واستقباله، والإجماليات بتظهر مع بعض.</p></div></article>
       </div>
     </section>
+
+    <section class="marketing-trust" aria-labelledby="trust-title">
+      <div class="trust-head" data-reveal>
+        <p class="marketing-kicker">قبل ما تسجّل</p>
+        <h2 id="trust-title">ليه تثق فينا</h2>
+        <p class="trust-lead">إحنا منتج صغير وعربي ولسه في أوله. وبدل ما نكتب أرقام، بنقولك بالظبط إيه اللي بيحصل.</p>
+      </div>
+      <div class="trust-grid">
+        <article data-reveal><span class="trust-mark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>مين بيشوف بيانات المريض</h3><p>الموعد بيظهر للعيادة اللي اتحجز فيها بس. كل موظف استقبال بيدخل بحسابه، وكل وصول أو كشف بيتسجّل في سجل الزيارة باسم اللي عمله.</p></article>
+        <article data-reveal><span class="trust-mark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><h3>بيانات عيادتك تفضل في عيادتك</h3><p>المواعيد والطابور وسجل الزيارة بتوعك إنت وفريقك، ومش بيظهروا لعيادة تانية.</p></article>
+        <article data-reveal><span class="trust-mark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V6a2 2 0 0 1 2-2h9l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M14 4v6h6M8 15h8m-8-4h3"/></svg></span><h3>نسخة مبكرة، وبنشتغل معاك</h3><p>إحنا في أول الطريق، وبنشتغل مع أول العيادات بشكل مباشر. اللي بيتطلب بيتنفذ، والملاحظات بتوصلنا من غير وسطاء.</p></article>
+        <article data-reveal><span class="trust-mark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-5 4 10 2-5h7"/></svg></span><h3>مصري وعربي من الأول</h3><p>الواجهة والكلام كله بالعربي، ومبني لعيادات في مصر: مواعيد، استقبال، وطابور بالمصري.</p></article>
+      </div>
+      <p class="trust-note" data-reveal>مش هتلاقي على الصفحة دي أرقام عملاء ولا شهادات ولا شعارات عيادات، لأننا لسه في البداية.</p>
+    </section>
+
     <footer class="marketing-footer"><b>عيادتي حالًا</b><span>نسخة للمعاينة. استخدم بيانات تجريبية فقط.</span></footer>
   </div>
 </main>
+<script>
+(function(){
+  var root=document.documentElement, site=document.getElementById('marketing-site');
+  if(!site||!site.querySelector('[data-reveal]'))return;
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var items=[].slice.call(site.querySelectorAll('[data-reveal]'));
+  var reveal=function(el){el.classList.add('is-in')};
+  if(!reduce&&'IntersectionObserver' in window){
+    root.classList.add('motion');
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){reveal(e.target);io.unobserve(e.target)}})},{rootMargin:'0px 0px -6% 0px',threshold:.06});
+    items.forEach(function(el,i){el.style.setProperty('--reveal-delay',(i%3)*70+'ms');io.observe(el)});
+    setTimeout(function(){items.forEach(reveal)},3000);
+  }
+  var demo=site.querySelector('[data-demo]');
+  if(!demo||reduce||!('IntersectionObserver' in window))return;
+  var rows=[].slice.call(demo.querySelectorAll('.demo-row')), steps=[].slice.call(site.querySelectorAll('.motion-steps li'));
+  var foot=demo.querySelector('.demo-foot-text'), timer=null, at=2;
+  var frames=[
+    {step:1,states:['booked','booked','booked'],foot:'٣ مواعيد محجوزة، لسه محدش وصل.'},
+    {step:2,states:['arrived','booked','booked'],foot:'١٢ وصل، والاستقبال سجّل وصوله.'},
+    {step:3,states:['served','arrived','booked'],foot:'الدكتور نادى ١٢. الدور الجاي: ١٣.'}
+  ];
+  var paint=function(f){
+    rows.forEach(function(r,k){r.setAttribute('data-state',f.states[k])});
+    steps.forEach(function(s,k){s.classList.toggle('is-on',k+1===f.step)});
+    if(foot)foot.textContent=f.foot;
+  };
+  paint(frames[at]);
+  var tick=function(){
+    at=(at+1)%frames.length;
+    if(at===0){demo.setAttribute('data-fade','1');setTimeout(function(){paint(frames[0]);demo.removeAttribute('data-fade')},260);}
+    else paint(frames[at]);
+  };
+  new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){if(!timer)timer=setInterval(tick,2600);}
+    else if(timer){clearInterval(timer);timer=null;}
+  })},{threshold:.3}).observe(demo);
+})();
+</script>
 </body></html>
