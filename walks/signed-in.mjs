@@ -53,6 +53,30 @@ for (const hash of routes) {
 
 check('console', 'no page errors while signed in', errors.filter((e) => !e.includes('favicon')).length === 0, errors.slice(0, 3).join(' | '));
 
+// The dashboard metric values must render a number, never a placeholder glyph.
+// The inlined Tajawal webfont has no Arabic-Indic digits and draws its notdef
+// (a diamond) for them, so a value alone can turn into a diamond on a device
+// whose fallback fonts lack U+0660. This assertion pins that.
+await page.evaluate(() => { location.hash = '#/dashboard'; });
+await new Promise((r) => setTimeout(r, 2500));
+const metrics = await page.evaluate(() => ['dash-visits', 'dash-cash', 'dash-owed', 'dash-noshow'].map((id) => {
+  const el = document.getElementById(id);
+  return el ? { id, text: el.textContent.trim(), codes: [...el.textContent.trim()].map((c) => c.codePointAt(0)) } : { id, text: 'MISSING', codes: [] };
+}));
+const hasDigit = (m) => m.codes.some((c) => (c >= 0x660 && c <= 0x669) || (c >= 0x30 && c <= 0x39));
+check('dashboard', 'every metric card holds a digit character', metrics.every(hasDigit), JSON.stringify(metrics));
+// The character being right is not enough: the resolved font has to have a glyph
+// for it. The inlined Tajawal subset does not cover U+0660..U+0669 and draws its
+// notdef (a diamond) instead, so this check is the one that catches the diamond.
+const coverage = await page.evaluate(() => {
+  const el = document.getElementById('dash-visits');
+  const cs = el ? getComputedStyle(el) : null;
+  const family = cs ? cs.fontFamily.split(',')[0].replace(/["']/g, '').trim() : 'Tajawal';
+  const size = cs ? cs.fontSize : '16px';
+  return { family, size, coversDigits: document.fonts.check(`${cs ? cs.fontWeight : 700} ${size} ${family}`, '٠١٢٣٤٥٦٧٨٩') };
+});
+check('dashboard', 'the digit font covers Arabic-Indic numerals', coverage.coversDigits, JSON.stringify(coverage));
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.walk}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
