@@ -94,7 +94,9 @@ check('rule', 'one fee function is shared', rule.fn === 'function', rule.fn);
 check('rule', 'inside the free month nothing is charged', rule.inFree.charged === 0 && rule.inFree.amount === 0, JSON.stringify(rule.inFree));
 check('rule', 'past the free month only confirmed rows are charged', rule.pastFree.charged === 2 && rule.pastFree.amount === 2000, JSON.stringify(rule.pastFree));
 check('rule', 'cancelled rows are never charged', rule.pastFree.booked === 2, JSON.stringify(rule.pastFree));
-check('rule', 'a clinic with no start date is charged from the first row', rule.noFreeDate.charged === 2 && rule.noFreeDate.amount === 2000, JSON.stringify(rule.noFreeDate));
+check('rule', 'a clinic with no start date is never charged', rule.noFreeDate.charged === 0 && rule.noFreeDate.amount === 0, JSON.stringify(rule.noFreeDate));
+check('rule', 'and the unknown start is flagged, not hidden', rule.noFreeDate.startUnknown === true, JSON.stringify(rule.noFreeDate));
+check('rule', 'a known start is not flagged', rule.pastFree.startUnknown === false, JSON.stringify(rule.pastFree));
 
 // the doctor's statement
 await doc.evaluate(() => { location.hash = '#/billing'; });
@@ -107,6 +109,56 @@ check('statement', 'the booked count is Arabic-Indic', /حجوزات مؤكدة[
 const inFree = /الشهر المجاني/.test(bill);
 check('statement', 'a new clinic is inside the free month', inFree, bill.replace(/\n+/g, ' | ').slice(0, 120));
 if (inFree) check('statement', 'nothing is due inside the free month', /مجاني/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 200));
+
+// The unknown-start state, end to end: strip the clinic's creation date in the
+// emulator, reload the statement, and read what the doctor would see.
+const clinicId = emuDocs[0] && emuDocs[0].name.split('/').pop();
+if (clinicId) {
+  let patch = await fetch(`${EMU_CLINICS}/${clinicId}?updateMask.fieldPaths=createdAt`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fields: {} }),
+  });
+  if (!patch.ok) {
+    // The emulator rejects a masked delete in some versions; an epoch timestamp goes
+    // down the same code path, because the app treats a zero start as unknown.
+    patch = await fetch(`${EMU_CLINICS}/${clinicId}?updateMask.fieldPaths=createdAt`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fields: { createdAt: { timestampValue: '1970-01-01T00:00:00Z' } } }),
+    });
+  }
+  check('unknown-start', 'the creation date can be cleared in the emulator', patch.ok, String(patch.status));
+  await doc.evaluate(() => { location.hash = '#/portals'; });
+  await wait(1200);
+  await doc.evaluate(() => { location.hash = '#/billing'; });
+  await wait(4000);
+  const unknownText = await text(doc);
+  await shot(doc, OUT, 'billing-unknown-start');
+  check('unknown-start', 'the statement says the start date is unknown', /تاريخ بداية الحساب غير معروف/.test(unknownText), unknownText.replace(/\n+/g, ' | ').slice(0, 160));
+  check('unknown-start', 'and charges nothing', /لا يُحتسب عليك أي مبلغ/.test(unknownText), unknownText.replace(/\n+/g, ' | ').slice(0, 220));
+  check('unknown-start', 'the total is not a number', /الإجمالي المستحق[\s\S]{0,20}—/.test(unknownText), unknownText.replace(/\n+/g, ' | ').slice(0, 240));
+}
+
+// The platform side must flag the same clinic instead of billing it. Grant the
+// signed-in account admin in the emulator, open the platform accounting, read the row.
+const owner = emuDocs[0] && emuDocs[0].fields && emuDocs[0].fields.ownerUid && emuDocs[0].fields.ownerUid.stringValue;
+if (owner) {
+  const adm = await fetch(`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents/admins/${owner}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fields: { role: { stringValue: 'admin' } } }),
+  });
+  check('platform', 'the account can be granted admin in the emulator', adm.ok, String(adm.status));
+  await doc.reload({ waitUntil: 'domcontentloaded' });
+  await wait(6000);
+  await doc.evaluate(() => { location.hash = '#/admin/accounting'; });
+  await wait(6000);
+  const platformText = await text(doc);
+  await shot(doc, OUT, 'billing-platform-flag');
+  check('platform', 'the platform flags the unknown start', /بداية الحساب غير معروفة/.test(platformText), platformText.replace(/\n+/g, ' | ').slice(0, 200));
+  check('platform', 'and the platform total stays at zero', /الإجمالي[\s\S]{0,30}(٠|صفر)/.test(platformText) || /٠ ج\.م/.test(platformText), platformText.replace(/\n+/g, ' | ').slice(0, 260));
+}
 
 check('console', 'no page errors', errors.filter((e) => !e.includes('favicon')).length === 0, errors.slice(0, 3).join(' | '));
 
