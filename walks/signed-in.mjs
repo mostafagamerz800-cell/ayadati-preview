@@ -9,8 +9,10 @@ const check = (walk, name, ok, detail = '') => results.push({ walk, name, ok, de
 const browser = await launch();
 const page = await browser.newPage();
 const errors = [];
+const failed = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror ' + e.message));
+page.on('requestfailed', (r) => failed.push(`${r.url().slice(0, 120)} :: ${r.failure() && r.failure().errorText}`));
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 
 const email = `walk${Date.now()}@example.com`;
@@ -70,15 +72,29 @@ check('dashboard', 'every metric card holds a digit character', metrics.every(ha
 // notdef (a diamond) instead, so this check is the one that catches the diamond.
 const coverage = await page.evaluate(() => {
   const el = document.getElementById('dash-visits');
-  const cs = el ? getComputedStyle(el) : null;
-  const family = cs ? cs.fontFamily.split(',')[0].replace(/["']/g, '').trim() : 'Tajawal';
-  const size = cs ? cs.fontSize : '16px';
-  return { family, size, coversDigits: document.fonts.check(`${cs ? cs.fontWeight : 700} ${size} ${family}`, '٠١٢٣٤٥٦٧٨٩') };
+  if (!el) return { ok: false, why: 'no dash-visits element' };
+  const cs = getComputedStyle(el);
+  const width = (text) => {
+    const s = document.createElement('span');
+    s.style.cssText = `position:fixed;left:-9999px;top:0;font-family:${cs.fontFamily};font-weight:${cs.fontWeight};font-size:${cs.fontSize}`;
+    s.textContent = text;
+    document.body.appendChild(s);
+    const w = s.getBoundingClientRect().width;
+    s.remove();
+    return w;
+  };
+  // A digit that the resolved font cannot draw falls back to its notdef glyph,
+  // which is the same width as any other missing character. Equal widths mean a
+  // diamond on screen, which is what a bare Tajawal digit used to do.
+  const digit = width('\u0660');
+  const missing = width('\uE000');
+  return { ok: Math.abs(digit - missing) > 0.5, digit, missing, text: el.textContent.trim() };
 });
-check('dashboard', 'the digit font covers Arabic-Indic numerals', coverage.coversDigits, JSON.stringify(coverage));
+check('dashboard', 'the metric digit draws as a digit, not a placeholder glyph', coverage.ok, JSON.stringify(coverage));
 
 await browser.close();
-const failed = results.filter((r) => !r.ok);
+console.log('\nrequest failures:', JSON.stringify([...new Set(failed)], null, 1));
+const failed2 = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.walk}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
-console.log(`\n${results.length - failed.length}/${results.length} passed, ${failed.length} failed`);
-process.exit(failed.length ? 1 : 0);
+console.log(`\n${results.length - failed2.length}/${results.length} passed, ${failed2.length} failed`);
+process.exit(failed2.length ? 1 : 0);

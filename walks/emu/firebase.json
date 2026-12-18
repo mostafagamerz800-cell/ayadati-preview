@@ -3,6 +3,6 @@
   "emulators": {
     "auth": { "port": 9099 },
     "firestore": { "port": 8081 },
-    "ui": { "enabled": false },
+    "ui": { "enabled": false }
   }
 }
