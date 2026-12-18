@@ -1,0 +1,76 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const CHROME = '/usr/bin/google-chrome';
+
+export const DEVICES = {
+  phone: { width: 390, height: 844, dpr: 2, isMobile: true, hasTouch: true },
+  desktop: { width: 1440, height: 900, dpr: 1, isMobile: false, hasTouch: false },
+};
+
+export async function launch() {
+  return puppeteer.launch({
+    executablePath: CHROME,
+    headless: true,
+    args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--disable-dev-shm-usage'],
+  });
+}
+
+export async function openPage(browser, device, base, hashPath = '') {
+  const page = await browser.newPage();
+  const d = DEVICES[device];
+  await page.setViewport({ width: d.width, height: d.height, deviceScaleFactor: d.dpr, isMobile: d.isMobile, hasTouch: d.hasTouch });
+  const logs = [];
+  page.on('console', (m) => { if (m.type() === 'error') logs.push(`[console] ${m.text()}`); });
+  page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
+  page.on('requestfailed', (r) => logs.push(`[reqfail] ${r.url()} ${r.failure() && r.failure().errorText}`));
+  await page.goto(base + hashPath, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await settle(page);
+  return { page, logs };
+}
+
+export async function settle(page, ms = 900) {
+  try {
+    await page.waitForFunction(() => {
+      const boot = document.getElementById('clinic-boot');
+      const root = document.getElementById('root');
+      if (!root) return true;
+      const bootHidden = !boot || boot.hidden || getComputedStyle(boot).display === 'none';
+      return bootHidden && root.children.length > 0 && root.offsetHeight > 0;
+    }, { timeout: 15000 });
+  } catch (e) { /* the walk assertion reports it */ }
+  await new Promise((r) => setTimeout(r, ms));
+}
+
+export async function shot(page, dir, name, full = false) {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name}.png`);
+  await page.screenshot({ path: file, fullPage: full });
+  return file;
+}
+
+export const LINT = () => {
+  const dialect = ['إيه', 'ازاي', 'إزاي', 'عايز', 'بتاع', 'كده', 'كدا', 'عشان', 'لسه', 'دلوقتي', 'بيدير', 'بيشتغل', 'مفيش', 'أوي', 'برضه', 'امتى', 'امتي', 'أيوه', 'مجاش', 'هيظهر', 'اتبعتت', 'تبعتلهم', 'ملوش'];
+  const out = { westernDigits: [], dialect: [], brandMisspelled: [], overflowX: 0, dir: document.documentElement.dir, title: document.title, visibleText: 0 };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = new Set();
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const el = node.parentElement;
+    if (!el) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]')) continue;
+    const t = (node.textContent || '').trim();
+    if (!t) continue;
+    out.visibleText += 1;
+    const key = t + '|' + (el.className || '');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (/[\u0600-\u06FF]/.test(t) && /[0-9]/.test(t)) out.westernDigits.push(t.slice(0, 120));
+    for (const d of dialect) if (t.includes(d)) out.dialect.push(d + ' :: ' + t.slice(0, 100));
+    if (t.includes('عيادتي حالا')) out.brandMisspelled.push(t.slice(0, 80));
+  }
+  out.overflowX = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  return out;
+};
