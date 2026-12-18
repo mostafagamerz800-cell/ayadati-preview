@@ -42,6 +42,12 @@ reception-team. No real account and no real data: the app is served with
 
 Needs `firebase-tools` 13.x (14 and later refuse to start the Firestore emulator
 on Java 11) and a JDK. Firestore listens on 8081 because 8080 is often taken.
+
+The emulator keys documents by the project id the app is configured with,
+`calm-plate-hkm2h`, not by the `--project` the CLI was started with. Read them back
+from `http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/<named db>/documents/...`
+when you need proof that a write stayed in the emulator. `billing.mjs` asserts exactly
+that after it creates a clinic.
 `walks/emu/firestore.emulator.rules` is emulator-only and must never be deployed.
 
 ## Not covered yet

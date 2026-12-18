@@ -58,17 +58,17 @@ await clickByText(doc, 'افتح عيادتي');
 await wait(5000);
 check('setup', 'the clinic is created', await doc.evaluate(() => !document.getElementById('clinic-name')));
 
-const DEF = 'http://127.0.0.1:8081/v1/projects/demo-ayadati/databases/(default)/documents';
-for (const [label, url] of [['default', DEF + '/clinics'], ['named', DB + '/clinics']]) {
-  const r = await fetch(url);
-  const t = await r.text();
-  console.log('clinics', label, r.status, t.slice(0, 120).replace(/\n/g, ' '));
-}
-const list = await (await fetch(`${DB}/clinics`)).json();
-const clinics = (list.documents || []).map((x) => ({ id: x.name.split('/').pop(), fields: Object.keys(x.fields || {}) }));
-console.log('clinics in the emulator:', JSON.stringify(clinics));
-const first = list.documents && list.documents[0];
-if (first) console.log('createdAt field:', JSON.stringify(first.fields.createdAt));
+// Isolation proof: the document the app just wrote must be readable from the
+// emulator's own REST endpoint. The emulator keys documents by the project id the
+// app is configured with (calm-plate-hkm2h), not by the id the CLI was started with.
+const EMU_CLINICS = 'http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/'
+  + 'ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents/clinics';
+const emuRes = await fetch(EMU_CLINICS);
+const emuJson = await emuRes.json().catch(() => ({}));
+const emuDocs = emuJson.documents || [];
+check('isolation', 'the clinic the app wrote is in the emulator', emuDocs.length >= 1, JSON.stringify({ status: emuRes.status, docs: emuDocs.length }));
+const emuName = emuDocs[0] && emuDocs[0].fields && emuDocs[0].fields.name && emuDocs[0].fields.name.stringValue;
+check('isolation', 'and it is the clinic this run created', emuName === 'عيادة المشي', String(emuName));
 
 // The ledger lives in the preview project, not the emulator, so the walk cannot
 // seed rows. The fee rule is one pure function used by both screens; check it
