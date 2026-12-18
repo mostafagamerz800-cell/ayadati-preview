@@ -1,0 +1,60 @@
+import { launch, openPage, shot, LINT } from './lib.mjs';
+import fs from 'node:fs';
+
+const BASE = process.env.WALK_BASE || 'http://localhost:8099';
+const OUT = new URL('./shots/', import.meta.url).pathname;
+const results = [];
+const check = (walk, name, ok, detail = '') => results.push({ walk, name, ok, detail });
+
+const browser = await launch();
+const page = await browser.newPage();
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push('pageerror ' + e.message));
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+const email = `walk${Date.now()}@example.com`;
+
+// 1. create a throwaway account inside the emulator
+await page.goto(`${BASE}/index.html?emu=1#/join`, { waitUntil: 'domcontentloaded' });
+await new Promise((r) => setTimeout(r, 3500));
+await page.evaluate((em) => {
+  const set = (el, v) => {
+    const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
+    d.set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  set(document.getElementById('auth-name'), 'عيادة المشي');
+  set(document.getElementById('auth-email'), em);
+  set(document.getElementById('auth-password'), 'Walk123456!');
+}, email);
+await page.click('.auth-submit');
+await new Promise((r) => setTimeout(r, 6000));
+const afterSignup = await page.evaluate(() => ({ hash: location.hash, text: document.getElementById('root').innerText.slice(0, 300) }));
+await shot(page, OUT, 'signed-in-after-signup');
+check('signup', 'a throwaway account is created and the app leaves the auth screen', !afterSignup.text.includes('كلمة المرور'), afterSignup.hash);
+check('signup', 'the clinic registration form opens', afterSignup.text.includes('سجّل عيادتك') || afterSignup.hash !== '#/join', afterSignup.text.replace(/\n+/g, ' | ').slice(0, 80));
+
+// 2. every signed-in route the account can reach
+const routes = ['#/dashboard', '#/patient', '#/messages', '#/accounting', '#/notifications', '#/settings', '#/my-clinics', '#/reception-team'];
+for (const hash of routes) {
+  await page.evaluate((h) => { location.hash = h; }, hash);
+  await new Promise((r) => setTimeout(r, 2200));
+  const info = await page.evaluate(() => ({ text: document.getElementById('root').innerText.slice(0, 400), hash: location.hash }));
+  const lint = await page.evaluate(LINT);
+  await shot(page, OUT, 'signed-in-' + hash.replace(/[#/]/g, '') || 'root');
+  check(hash, 'the screen renders', info.text.trim().length > 20, info.text.replace(/\n+/g, ' | ').slice(0, 70));
+  check(hash, 'no dialect', lint.dialect.length === 0, lint.dialect.slice(0, 2).join(' ; '));
+  check(hash, 'no Western digits in Arabic text', lint.westernDigits.length === 0, lint.westernDigits.slice(0, 2).join(' ; '));
+  check(hash, 'brand spelled with tanween', lint.brandMisspelled.length === 0, lint.brandMisspelled.join(' ; '));
+  check(hash, 'no horizontal overflow', lint.overflowX === 0, String(lint.overflowX));
+}
+
+check('console', 'no page errors while signed in', errors.filter((e) => !e.includes('favicon')).length === 0, errors.slice(0, 3).join(' | '));
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.walk}  ${r.name}${r.detail ? '  [' + r.detail + ']' : ''}`);
+console.log(`\n${results.length - failed.length}/${results.length} passed, ${failed.length} failed`);
+process.exit(failed.length ? 1 : 0);

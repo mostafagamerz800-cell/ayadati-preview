@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { URL } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = '/home/sandbox/repo';
 const PORT = Number(process.env.PORT || 8099);
-const INJECT = `<script>window.__FIREBASE_DEFAULTS__={emulatorHosts:{firestore:"127.0.0.1:8080",auth:"127.0.0.1:9099"},projectId:"demo-ayadati"};</script>`;
+const INJECT = `<script>window.__FIREBASE_DEFAULTS__={emulatorHosts:{firestore:"127.0.0.1:8081",auth:"127.0.0.1:9099"},projectId:"demo-ayadati"};</script>`;
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.json': 'application/json' };
 

@@ -32,6 +32,18 @@ Every walk also lints the screen: no Egyptian dialect, no Western digits inside
 Arabic text, the product name spelled «عيادتي حالًا», and no horizontal overflow
 at 390 wide.
 
+## Signed-in walks
+
+`bash run-signed-in.sh` starts the Auth and Firestore emulators, creates a
+throwaway account inside them, and walks the portals that need a session:
+dashboard, patient, messages, accounting, notifications, settings, my-clinics,
+reception-team. No real account and no real data: the app is served with
+`?emu=1`, which injects the emulator hosts before the bundle loads.
+
+Needs `firebase-tools` 13.x (14 and later refuse to start the Firestore emulator
+on Java 11) and a JDK. Firestore listens on 8081 because 8080 is often taken.
+`walks/emu/firestore.emulator.rules` is emulator-only and must never be deployed.
+
 ## Not covered yet
 
 The signed-in portals (patient dashboard, doctor, reception, the queue and the
