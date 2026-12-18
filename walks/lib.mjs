@@ -52,7 +52,7 @@ export async function shot(page, dir, name, full = false) {
 
 export const LINT = () => {
   const dialect = ['إيه', 'ازاي', 'إزاي', 'عايز', 'بتاع', 'كده', 'كدا', 'عشان', 'لسه', 'دلوقتي', 'بيدير', 'بيشتغل', 'مفيش', 'أوي', 'برضه', 'امتى', 'امتي', 'أيوه', 'مجاش', 'هيظهر', 'اتبعتت', 'تبعتلهم', 'ملوش'];
-  const out = { westernDigits: [], dialect: [], brandMisspelled: [], overflowX: 0, dir: document.documentElement.dir, title: document.title, visibleText: 0 };
+  const out = { westernDigits: [], latinDigits: [], dialect: [], brandMisspelled: [], overflowX: 0, dir: document.documentElement.dir, title: document.title, visibleText: 0 };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const seen = new Set();
   while (walker.nextNode()) {
@@ -68,6 +68,9 @@ export const LINT = () => {
     if (seen.has(key)) continue;
     seen.add(key);
     if (/[\u0600-\u06FF]/.test(t) && /[0-9]/.test(t)) out.westernDigits.push(t.slice(0, 120));
+    // Latin digits anywhere they are visible, not just next to Arabic: dates, times,
+    // step numbers and counts all shipped as 2026-12-19 and 09:00 before.
+    if (/[0-9]/.test(t) && !/^https?:|www\.|^\+?\d{10,}$|^01\d{9}$/.test(t.trim())) out.latinDigits.push(t.slice(0, 120));
     for (const d of dialect) if (t.includes(d)) out.dialect.push(d + ' :: ' + t.slice(0, 100));
     if (t.includes('عيادتي حالا')) out.brandMisspelled.push(t.slice(0, 80));
   }

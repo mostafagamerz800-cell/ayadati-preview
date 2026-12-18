@@ -123,6 +123,8 @@ await wait(4000);
 const mine = await text(pat);
 await shot(pat, OUT, 'booking-patient-list');
 check('patient', 'the booking appears in the patient portal with a turn number', /رقم دورك/.test(mine) && /مريم سعد/.test(mine), mine.replace(/\n+/g, ' | ').slice(0, 220));
+const portalLint = await pat.evaluate(LINT);
+check('patient', 'no Latin digits on the patient portal', portalLint.latinDigits.length === 0, portalLint.latinDigits.slice(0, 4).join(' ; '));
 
 // ---- and at the clinic
 await doc.evaluate(() => { location.hash = '#/doctor'; });
