@@ -118,6 +118,10 @@ for (const device of ['phone', 'desktop']) {
   check(walk, 'at least one doctor card', info.cards > 0, String(info.cards));
   check(walk, 'clinic hours are Arabic-Indic', info.hours.every((h) => !/[0-9]/.test(h)) && info.hours.length > 0, info.hours.join(' / '));
   check(walk, 'the result count is Arabic-Indic', !!info.count, String(info.count));
+  const timeTokens = info.hours.flatMap((h) => h.match(/[٠-٩]+:[٠-٩]+/g) || []);
+  check(walk, 'each clinic time is hh:mm with no extra digit',
+    timeTokens.length > 0 && timeTokens.every((t) => /^[٠-٩]{1,2}:[٠-٩]{2}$/.test(t)),
+    timeTokens.join(' / '));
   await lintPage(page, walk, 'directory');
   await page.close();
 }

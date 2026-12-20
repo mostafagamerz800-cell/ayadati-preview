@@ -92,14 +92,22 @@ const dayPicked = await pat.evaluate(() => {
 await wait(2500);
 check('patient', 'a working day is selected', !!dayPicked, dayPicked);
 
-const slot = await pat.evaluate(() => {
+const slotPick = await pat.evaluate(() => {
   const cand = [...document.querySelectorAll('button')].filter((b) => /[٠-٩]{1,2}:[٠-٩]{2}/.test(b.textContent || '') || /slot/i.test((b.className || '').toString()));
-  if (!cand.length) return '';
+  const labels = cand.map((b) => (b.textContent || '').trim());
+  if (!cand.length) return { slot: '', labels: [] };
   cand[0].click();
-  return cand[0].textContent.trim();
+  return { slot: cand[0].textContent.trim(), labels };
 });
+const slot = slotPick.slot;
 await wait(2500);
 check('patient', 'a time slot can be chosen', !!slot, slot);
+const slotTimes = slotPick.labels
+  .flatMap((t) => t.match(/[٠-٩]+\s*:\s*[٠-٩]+/g) || [])
+  .map((t) => t.replace(/[^٠-٩:]/g, ''));
+const chosenTime = ((slot || '').match(/[٠-٩]+\s*:\s*[٠-٩]+/) || [''])[0].replace(/[^٠-٩:]/g, '');
+check('patient', 'the chosen slot time is hh:mm with no extra digit',
+  /^[٠-٩]{1,2}:[٠-٩]{2}$/.test(chosenTime), JSON.stringify({ slot, chosenTime, slotTimes }));
 await shot(pat, OUT, 'booking-review');
 
 // review and confirm
