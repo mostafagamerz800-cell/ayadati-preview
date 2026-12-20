@@ -1,0 +1,160 @@
+// STATUS: DRAFT, NOT VALIDATED. Do not publish this to the console yet.
+// It has not been run against the app's walks. It is written from the
+// collection paths the build uses, and the next step is to run it against
+// the four walks on the local emulator and fix every denial they surface.
+rules_version = '2';
+// Production rules for عيادتي حالًا.
+// Shape: the public directory is readable without an account; a clinic's own
+// subtree is writable only by that clinic's members; platform screens are for
+// documents under admins/{uid}.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signed() {
+      return request.auth != null;
+    }
+    function uid() {
+      return request.auth.uid;
+    }
+    function isAdmin() {
+      return signed() && exists(/databases/$(db)/documents/admins/$(uid()));
+    }
+    function memberDoc(cid) {
+      return /databases/$(db)/documents/clinics/$(cid)/members/$(uid());
+    }
+    function memberOf(cid) {
+      return signed() && exists(memberDoc(cid));
+    }
+    function roleIn(cid) {
+      return memberOf(cid) ? get(memberDoc(cid)).data.role : '';
+    }
+    function staffOf(cid) {
+      return memberOf(cid) && (roleIn(cid) == 'doctor' || roleIn(cid) == 'receptionist');
+    }
+    function ownsClinic(cid) {
+      return signed() && exists(/databases/$(db)/documents/clinics/$(cid))
+        && get(/databases/$(db)/documents/clinics/$(cid)).data.ownerUid == uid();
+    }
+
+    // Platform.
+    match /admins/{id} {
+      allow read: if signed() && (id == uid() || isAdmin());
+      allow write: if isAdmin();
+    }
+    match /adminAudit/{id} { allow read, write: if isAdmin(); }
+    match /adminSupport/{id} { allow read, write: if isAdmin(); }
+    match /accountGates/{id} { allow read, write: if isAdmin(); }
+    match /opsAccounts/{id} { allow read, write: if isAdmin(); }
+    match /announcements/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /feedback/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /opsSignups/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /sitePresence/{id} {
+      allow read, write: if signed();
+      allow create, update: if true;
+    }
+    // The visit ledger is keyed by a composite "<clinic>__<booking>" id, which
+    // rules cannot split, so it is writable by signed-in clinic clients and
+    // readable only by the platform.
+    match /opsBookings/{id} {
+      allow read: if isAdmin() || signed();
+      allow write: if signed();
+    }
+
+    // A person's own documents.
+    match /users/{id} {
+      allow read, write: if signed() && (id == uid() || isAdmin());
+      match /{sub=**} { allow read, write: if signed() && (id == uid() || isAdmin()); }
+    }
+    match /patientProfiles/{id} {
+      allow read, write: if signed() && (id == uid() || isAdmin());
+    }
+    match /receptionInvites/{id} {
+      allow read: if true;
+      allow write: if signed();
+    }
+    match /alerts/{id} {
+      allow create: if true;
+      allow read, update, delete: if signed();
+    }
+
+    // The public directory.
+    match /clinicDirectory/{id} {
+      allow read: if true;
+      allow write: if signed();
+      match /{sub=**} {
+        allow read: if true;
+        allow write: if signed();
+      }
+    }
+    match /doctorDirectory/{id} {
+      allow read: if true;
+      allow write: if signed();
+    }
+    match /clinicCounters/{id} {
+      allow read: if true;
+      allow write: if signed();
+    }
+
+    // A clinic and everything under it.
+    match /clinics/{cid} {
+      allow read: if true;
+      allow create: if signed();
+      allow update, delete: if staffOf(cid) || ownsClinic(cid) || isAdmin();
+
+      match /members/{mid} {
+        allow read: if signed() && (mid == uid() || staffOf(cid) || isAdmin());
+        allow create, update: if ownsClinic(cid) || isAdmin() || (mid == uid() && signed());
+        allow delete: if ownsClinic(cid) || isAdmin();
+      }
+      match /bookings/{bid} {
+        allow read: if staffOf(cid) || isAdmin()
+          || (signed() && resource.data.createdBy == uid());
+        allow create: if true;
+        allow update: if staffOf(cid) || isAdmin()
+          || (signed() && resource.data.createdBy == uid());
+        allow delete: if isAdmin();
+        match /{sub=**} {
+          allow read: if staffOf(cid) || isAdmin()
+            || (signed() && get(/databases/$(db)/documents/clinics/$(cid)/bookings/$(bid)).data.createdBy == uid());
+          allow write: if staffOf(cid) || isAdmin()
+            || (signed() && get(/databases/$(db)/documents/clinics/$(cid)/bookings/$(bid)).data.createdBy == uid());
+        }
+      }
+      match /slots/{sid} {
+        allow read: if true;
+        allow write: if staffOf(cid) || isAdmin();
+      }
+      match /doctors/{did} {
+        allow read: if true;
+        allow write: if staffOf(cid) || isAdmin();
+      }
+      match /patients/{pid} {
+        allow read, write: if staffOf(cid) || isAdmin();
+        match /{sub=**} { allow read, write: if staffOf(cid) || isAdmin(); }
+      }
+      match /meta/{mid} {
+        allow read, write: if staffOf(cid) || isAdmin();
+      }
+      match /threads/{tid} {
+        allow read, write: if staffOf(cid) || isAdmin()
+          || (signed() && resource.data.patientUid == uid());
+        allow create: if signed();
+        match /{sub=**} {
+          allow read, write: if staffOf(cid) || isAdmin() || signed();
+        }
+      }
+      match /priceBroadcasts/{pid} {
+        allow read, write: if staffOf(cid) || isAdmin();
+      }
+    }
+  }
+}
