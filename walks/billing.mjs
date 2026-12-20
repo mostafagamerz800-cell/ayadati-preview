@@ -70,18 +70,118 @@ check('isolation', 'the clinic the app wrote is in the emulator', emuDocs.length
 const emuName = emuDocs[0] && emuDocs[0].fields && emuDocs[0].fields.name && emuDocs[0].fields.name.stringValue;
 check('isolation', 'and it is the clinic this run created', emuName === 'عيادة المشي', String(emuName));
 
-// The ledger lives in the preview project, not the emulator, so the walk cannot
-// seed rows. The fee rule is one pure function used by both screens; check it
-// directly for both sides of the free month.
+// The fee counts a visit once, and only when attendance was confirmed. Attendance
+// is not a second flag: the app already records it on the booking, so the walk
+// proves the write path end to end before it checks the rule on each case.
+
+const EMU = 'http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/'
+  + 'ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents';
+const clinicId = emuDocs[0] && emuDocs[0].name.split('/').pop();
+
+async function seedVisit(bookingId, status) {
+  const past = Date.now() - 3600e3;
+  const booking = await fetch(`${EMU}/clinics/${clinicId}/bookings/${bookingId}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fields: {
+      id: { stringValue: bookingId },
+      status: { stringValue: status },
+      slotAt: { integerValue: String(past) },
+      createdAt: { integerValue: String(past) },
+      createdBy: { stringValue: 'walk-patient' },
+      name: { stringValue: 'مريض الحضور' },
+      turn: { integerValue: '1' },
+      pricePiastres: { integerValue: '15000' },
+      clinicId: { stringValue: clinicId },
+    } }),
+  });
+  const ledger = await fetch(`${EMU}/opsBookings/${clinicId}__${bookingId}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fields: {
+      clinicId: { stringValue: clinicId },
+      bookingId: { stringValue: bookingId },
+      bookedAt: { integerValue: String(past) },
+      appointmentAt: { integerValue: String(past) },
+      outcome: { stringValue: 'booked' },
+    } }),
+  });
+  return booking.ok && ledger.ok;
+}
+async function readLedger(bookingId) {
+  const r = await fetch(`${EMU}/opsBookings/${clinicId}__${bookingId}`);
+  const j = await r.json().catch(() => ({}));
+  const f = j.fields || {};
+  return {
+    attendedAt: Number((f.attendedAt || {}).integerValue || 0),
+    outcome: (f.outcome || {}).stringValue || '',
+  };
+}
+
+const seeded = clinicId ? await seedVisit('bk-attended', 'arrived') : false;
+check('attendance', 'a booked visit and its ledger row can be seeded', seeded === true, String(seeded));
+const before = clinicId ? await readLedger('bk-attended') : {};
+check('attendance', 'the ledger row starts with no attendance', before.attendedAt === 0 && before.outcome === 'booked', JSON.stringify(before));
+
+await doc.evaluate(() => { location.hash = '#/doctor'; });
+await wait(5000);
+const examinedClick = await clickByText(doc, 'تم الكشف');
+await wait(5000);
+const after = clinicId ? await readLedger('bk-attended') : {};
+check('attendance', 'the doctor can confirm the visit from the queue', examinedClick === true, String(examinedClick));
+check('attendance', 'the doctor confirmation marks the ledger row attended', after.attendedAt > 0, JSON.stringify(after));
+const stamp = after.attendedAt;
+await clickByText(doc, 'تم الكشف');
+await wait(3000);
+const again = clinicId ? await readLedger('bk-attended') : {};
+check('attendance', 'a second confirmation does not change the stamp', again.attendedAt === stamp, JSON.stringify(again));
+
+// The arrival path is a different funnel (a status change, not an event), so it
+// gets its own click: a confirmed booking the front desk marks as arrived.
+const seeded2 = clinicId ? await seedVisit('bk-arrived', 'confirmed') : false;
+const before2 = clinicId ? await readLedger('bk-arrived') : {};
+const ownerUid = emuDocs[0] && emuDocs[0].fields && emuDocs[0].fields.ownerUid && emuDocs[0].fields.ownerUid.stringValue;
+// the arrival button belongs to the front desk, so the same account wears that hat
+if (ownerUid) await fetch(`${EMU}/clinics/${clinicId}/members/${ownerUid}`, {
+  method: 'PATCH', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ fields: { role: { stringValue: 'receptionist' } } }),
+});
+await doc.reload({ waitUntil: 'domcontentloaded' });
+await wait(6000);
+await doc.evaluate(() => { location.hash = '#/reception'; });
+await wait(5000);
+const arriveClick = await clickByText(doc, 'تسجيل الوصول');
+await wait(5000);
+const after2 = clinicId ? await readLedger('bk-arrived') : {};
+check('attendance', 'a confirmed visit can be marked as arrived', seeded2 === true && arriveClick === true, JSON.stringify({ seeded2, arriveClick, before: before2.attendedAt }));
+check('attendance', 'and that arrival marks the ledger row attended', after2.attendedAt > 0, JSON.stringify(after2));
+if (ownerUid) await fetch(`${EMU}/clinics/${clinicId}/members/${ownerUid}`, {
+  method: 'PATCH', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ fields: { role: { stringValue: 'doctor' } } }),
+});
+
+const wiring = await doc.evaluate(() => ({
+  fn: typeof window.__attendance,
+  states: Array.isArray(window.__attendanceStates) ? window.__attendanceStates.join(',') : '',
+}));
+check('attendance', 'one attendance marker is shared by every screen', wiring.fn === 'function', wiring.fn);
+check('attendance', 'and it covers arrival, examination, the room and the end of the visit',
+  ['arrived', 'examined', 'in-consult', 'done'].every((x) => wiring.states.split(',').includes(x)), wiring.states);
+
+// The rule itself, on the six cases the fee has to separate. Each row is one visit;
+// the three confirmers write the same marker, so a visit confirmed twice is one row.
 await doc.evaluate(() => { location.hash = '#/billing'; });
 await wait(4000);
 const rule = await doc.evaluate(() => {
   const now = Date.now();
   const past = now - 40 * 864e5;
   const rows = [
-    { outcome: 'booked', appointmentAt: past + 1000 },
-    { outcome: 'booked', appointmentAt: past + 2000 },
-    { outcome: 'cancelled', appointmentAt: past + 3000 },
+    { outcome: 'booked', appointmentAt: past + 1000, attendedAt: past + 1500 },   // confirmed by the doctor
+    { outcome: 'booked', appointmentAt: past + 2000, attendedAt: past + 2500 },   // confirmed by reception
+    { outcome: 'booked', appointmentAt: past + 3000, attendedAt: past + 3500 },   // confirmed by the patient
+    { outcome: 'booked', appointmentAt: past + 4000 },                            // confirmed booking, nobody attended
+    { outcome: 'cancelled', appointmentAt: past + 5000, attendedAt: past + 5500 },// cancelled, even if seen
+    { outcome: 'no_show', appointmentAt: past + 6000 },                           // recorded no-show
   ];
   return {
     fn: typeof window.__platformFee,
@@ -92,8 +192,10 @@ const rule = await doc.evaluate(() => {
 });
 check('rule', 'one fee function is shared', rule.fn === 'function', rule.fn);
 check('rule', 'inside the free month nothing is charged', rule.inFree.charged === 0 && rule.inFree.amount === 0, JSON.stringify(rule.inFree));
-check('rule', 'past the free month only confirmed rows are charged', rule.pastFree.charged === 2 && rule.pastFree.amount === 2000, JSON.stringify(rule.pastFree));
-check('rule', 'cancelled rows are never charged', rule.pastFree.booked === 2, JSON.stringify(rule.pastFree));
+check('rule', 'past the free month the three confirmed visits are charged', rule.pastFree.charged === 3 && rule.pastFree.amount === 3000, JSON.stringify(rule.pastFree));
+check('rule', 'a booking nobody attended is not charged', rule.pastFree.attended === 3, JSON.stringify(rule.pastFree));
+check('rule', 'a cancelled booking is not charged', rule.pastFree.charged === 3, JSON.stringify(rule.pastFree));
+check('rule', 'a no-show is not charged', rule.pastFree.charged === 3, JSON.stringify(rule.pastFree));
 check('rule', 'a clinic with no start date is never charged', rule.noFreeDate.charged === 0 && rule.noFreeDate.amount === 0, JSON.stringify(rule.noFreeDate));
 check('rule', 'and the unknown start is flagged, not hidden', rule.noFreeDate.startUnknown === true, JSON.stringify(rule.noFreeDate));
 check('rule', 'a known start is not flagged', rule.pastFree.startUnknown === false, JSON.stringify(rule.pastFree));
@@ -105,14 +207,17 @@ const bill = await text(doc);
 await shot(doc, OUT, 'billing-free-month');
 check('statement', 'the fee is 10 EGP', /١٠ ج\.م/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 120));
 check('statement', 'no tier wording', !/أول ٥٠ حجز|من ٥١ إلى ١٥٠|أكثر من ١٥٠|تعديل الأسعار/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 160));
-check('statement', 'the booked count is Arabic-Indic', /حجوزات مؤكدة[\s\S]{0,30}[٠-٩]/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 220));
+check('statement', 'the attended count is Arabic-Indic', /زيارات تأكد حضورها[\s\S]{0,30}[٠-٩]/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 220));
+check('statement', 'the statement says attendance is what is charged', /تأكد حضورها/.test(bill) && /الاستقبال/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 260));
+await doc.evaluate(() => { const el = document.querySelector('.bill-facts'); if (el) el.scrollIntoView({ block: 'center' }); });
+await wait(600);
+await shot(doc, OUT, 'billing-facts');
 const inFree = /الشهر المجاني/.test(bill);
 check('statement', 'a new clinic is inside the free month', inFree, bill.replace(/\n+/g, ' | ').slice(0, 120));
 if (inFree) check('statement', 'nothing is due inside the free month', /مجاني/.test(bill), bill.replace(/\n+/g, ' | ').slice(0, 200));
 
 // The unknown-start state, end to end: strip the clinic's creation date in the
 // emulator, reload the statement, and read what the doctor would see.
-const clinicId = emuDocs[0] && emuDocs[0].name.split('/').pop();
 if (clinicId) {
   let patch = await fetch(`${EMU_CLINICS}/${clinicId}?updateMask.fieldPaths=createdAt`, {
     method: 'PATCH',
