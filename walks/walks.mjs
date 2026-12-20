@@ -46,7 +46,7 @@ const browser = await launch();
   // The owner asked for the logo screen back on Dec 20, so the shell carries the mark,
   // not the wordmark: cream page, the stethoscope-heart logo, reveal then breathe.
   check('loading', 'the logo is the only thing on it', info.imgs === 1 && info.text.trim() === '', JSON.stringify({ imgs: info.imgs, text: info.text }));
-  check('loading', 'the logo reveals then breathes', /clinic-load-reveal/.test(info.anim) && /clinic-load-breathe/.test(info.anim), info.anim);
+  check('loading', 'the logo reveals then pulses', /clinic-load-reveal/.test(info.anim) && /clinic-load-pulse/.test(info.anim), info.anim);
   check('loading', 'the page is the cream ground', /248, 246, 240/.test(info.bgColor || ''), info.bgColor);
   check('loading', 'no horizontal overflow', info.overflowX === 0, String(info.overflowX));
   await page.close();
