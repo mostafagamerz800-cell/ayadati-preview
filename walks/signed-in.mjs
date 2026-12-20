@@ -96,6 +96,28 @@ const coverage = await page.evaluate(() => {
 });
 check('dashboard', 'the metric digit draws as a digit, not a placeholder glyph', coverage.ok, JSON.stringify(coverage));
 
+// The reception door, signed out. A secretary who has no invite yet must not be
+// dropped into a patient account: the card offers sign-in only, and says where
+// reception access comes from.
+{
+  const ctx = await browser.createBrowserContext();
+  const rp = await ctx.newPage();
+  await rp.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await rp.goto(`${BASE}/index.html?emu=1#/reception`, { waitUntil: 'domcontentloaded' });
+  await new Promise((r) => setTimeout(r, 4500));
+  const door = await rp.evaluate(() => ({
+    tabs: [...document.querySelectorAll('.auth-mode button')].map((x) => (x.textContent || '').trim()),
+    text: (document.getElementById('root')?.innerText || '').replace(/\n+/g, ' | '),
+    hash: location.hash,
+  }));
+  await shot(rp, OUT, 'reception-door');
+  check('reception', 'the reception card opens the reception portal, not the patient one', door.hash === '#/reception' && /بوابة الاستقبال/.test(door.text), door.hash);
+  check('reception', 'it offers no patient signup door', !door.tabs.some((t) => t === 'حساب جديد'), JSON.stringify(door.tabs));
+  check('reception', 'it says reception access comes from an invite link', /برابط دعوة من العيادة/.test(door.text), door.text.slice(0, 120));
+  await rp.close();
+  await ctx.close();
+}
+
 await browser.close();
 console.log('\nrequest failures:', JSON.stringify([...new Set(failed)], null, 1));
 const failed2 = results.filter((r) => !r.ok);
