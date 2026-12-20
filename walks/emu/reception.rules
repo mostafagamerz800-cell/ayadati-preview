@@ -288,7 +288,9 @@ service cloud.firestore {
       // Reading a document that does not exist reveals nothing, so it is allowed and answers
       // "not found" instead of a permission error; an existing clinic still needs ownership.
       allow get: if signed() && (!exists(clinicPath(c)) || ownerOf(c) || staff(c) || isAdmin());
-      allow list: if isAdmin();
+      // A doctor's own clinics: the query is filtered by ownerUid == their uid, so a list
+      // here can only ever return clinics that account owns.
+      allow list: if isAdmin() || (signed() && resource.data.ownerUid == request.auth.uid);
       // No approval gate: a doctor who signs up gets a working clinic immediately.
       // The gate moved to the public listing (see clinicDirectory): a clinic can be used
       // straight away, but it only becomes visible to patients once its owner has
@@ -979,8 +981,13 @@ service cloud.firestore {
     match /receptionInvites/{id} {
       allow get: if signed();
       allow list: if isAdmin() || (signed() && exists(clinicPath(resource.data.clinicId)) && staff(resource.data.clinicId));
-      allow create, delete: if signed() && exists(clinicPath(request.resource.data.clinicId))
+      allow create: if signed() && exists(clinicPath(request.resource.data.clinicId))
         && staff(request.resource.data.clinicId);
+      // Deleting reads the invitation that is stored, not one being written: request.resource
+      // is empty on a delete, so the old shared rule made deletion impossible for everyone,
+      // the clinic's own staff included.
+      allow delete: if signed() && exists(clinicPath(resource.data.clinicId))
+        && (staff(resource.data.clinicId) || isAdmin());
       allow update: if (signed() && exists(clinicPath(request.resource.data.clinicId))
           && staff(request.resource.data.clinicId))
         // The invitee claims it: addressed to their address, still pending, and only the
