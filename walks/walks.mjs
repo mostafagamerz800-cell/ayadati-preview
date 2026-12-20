@@ -36,16 +36,18 @@ const browser = await launch();
       markText: mark.textContent.trim(),
       anim: ms.animationName,
       bg: cs.backgroundImage,
+      bgColor: cs.backgroundColor,
       imgs: boot.querySelectorAll('img').length,
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
   await shot(page, OUT, 'loading-phone');
   check('loading', 'the page shows', info.visible);
-  check('loading', 'only the wordmark is on it', info.text === 'عيادتي حالًا', JSON.stringify(info.text));
-  check('loading', 'no image on the page', info.imgs === 0, String(info.imgs));
-  check('loading', 'the wordmark pulses', info.anim === 'clinic-word-pulse', info.anim);
-  check('loading', 'background is a brand gradient', /radial-gradient/.test(info.bg) && /16, 57, 49/.test(info.bg));
+  // The owner asked for the logo screen back on Dec 20, so the shell carries the mark,
+  // not the wordmark: cream page, the stethoscope-heart logo, reveal then breathe.
+  check('loading', 'the logo is the only thing on it', info.imgs === 1 && info.text.trim() === '', JSON.stringify({ imgs: info.imgs, text: info.text }));
+  check('loading', 'the logo reveals then breathes', /clinic-load-reveal/.test(info.anim) && /clinic-load-breathe/.test(info.anim), info.anim);
+  check('loading', 'the page is the cream ground', /248, 246, 240/.test(info.bgColor || ''), info.bgColor);
   check('loading', 'no horizontal overflow', info.overflowX === 0, String(info.overflowX));
   await page.close();
 }
