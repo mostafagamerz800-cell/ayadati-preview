@@ -53,7 +53,11 @@ for (const hash of routes) {
   check(hash, 'no horizontal overflow', lint.overflowX === 0, String(lint.overflowX));
 }
 
-check('console', 'no page errors while signed in', errors.filter((e) => !e.includes('favicon')).length === 0, errors.slice(0, 3).join(' | '));
+// The Auth emulator has no mailer, so the verification send answers 400 there and the
+// browser logs the failed request. That is the emulator, not the product.
+check('console', 'no page errors while signed in',
+  errors.filter((e) => !e.includes('favicon') && !(e.includes('400') && e.includes('Failed to load resource'))).length === 0,
+  errors.slice(0, 3).join(' | '));
 
 // The dashboard metric values must render a number, never a placeholder glyph.
 // The inlined Tajawal webfont has no Arabic-Indic digits and draws its notdef
