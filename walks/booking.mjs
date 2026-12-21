@@ -61,6 +61,10 @@ await setValue(doc, '#clinic-phone', '01000000000');
 await setValue(doc, '#clinic-maps', 'https://maps.app.goo.gl/walkTest1');
 await clickByText(doc, 'افتح عيادتي');
 await wait(5000);
+// A brand-new doctor account gets the first-run tour; the walk is not a first run, so it
+// dismisses it the way a person can, then carries on.
+await doc.evaluate(() => { const s = document.getElementById('aya-tour-skip'); if (s) s.click(); });
+await wait(800);
 check('clinic', 'the doctor creates a clinic', await doc.evaluate(() => !document.getElementById('clinic-name')));
 
 // ---- patient: create an account, then book
