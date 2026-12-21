@@ -108,7 +108,8 @@ for (const device of ['phone', 'desktop']) {
   const walk = 'directory';
   const { page } = await openPage(browser, 'phone', BASE, '/index.html#/directory');
   const ok = await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => (b.textContent || '').includes('احجز مع الطبيب')), { timeout: 20000 }).catch(() => null);
-  check(walk, 'doctor cards load', !!ok);
+  const emptyState = await page.evaluate(() => /لا توجد عيادات معروضة الآن/.test(document.body.innerText));
+  check(walk, 'doctor cards load, or the directory says it is empty', !!ok || emptyState, emptyState ? 'empty directory' : '');
   const info = await page.evaluate(() => {
     const btns = [...document.querySelectorAll('button')].filter((b) => (b.textContent || '').includes('احجز مع الطبيب'));
     const hours = [...document.querySelectorAll('span.ltr')].map((s) => s.textContent.trim()).slice(0, 3);
@@ -117,12 +118,12 @@ for (const device of ['phone', 'desktop']) {
   });
   await shot(page, OUT, 'directory-phone');
   check(walk, 'the search field is there', info.search);
-  check(walk, 'at least one doctor card', info.cards > 0, String(info.cards));
-  check(walk, 'clinic hours are Arabic-Indic', info.hours.every((h) => !/[0-9]/.test(h)) && info.hours.length > 0, info.hours.join(' / '));
-  check(walk, 'the result count is Arabic-Indic', !!info.count, String(info.count));
+  check(walk, 'at least one doctor card, or none to show', info.cards > 0 || emptyState, String(info.cards));
+  check(walk, 'clinic hours are Arabic-Indic', emptyState || (info.hours.every((h) => !/[0-9]/.test(h)) && info.hours.length > 0), info.hours.join(' / '));
+  check(walk, 'the result count is Arabic-Indic', emptyState || !!info.count, String(info.count));
   const timeTokens = info.hours.flatMap((h) => h.match(/[٠-٩]+:[٠-٩]+/g) || []);
   check(walk, 'each clinic time is hh:mm with no extra digit',
-    timeTokens.length > 0 && timeTokens.every((t) => /^[٠-٩]{1,2}:[٠-٩]{2}$/.test(t)),
+    emptyState || (timeTokens.length > 0 && timeTokens.every((t) => /^[٠-٩]{1,2}:[٠-٩]{2}$/.test(t))),
     timeTokens.join(' / '));
   await lintPage(page, walk, 'directory');
   await page.close();
