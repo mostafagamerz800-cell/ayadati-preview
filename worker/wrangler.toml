@@ -1,0 +1,5 @@
+name = "ayadati-push"
+main = "push.js"
+compatibility_date = "2026-12-01"
+account_id = "81232b411ef3d8fb1936aaa9581e721f"
+workers_dev = true
