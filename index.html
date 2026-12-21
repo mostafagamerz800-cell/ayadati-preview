@@ -281,7 +281,9 @@ async function enable(){var u=ET.currentUser;if(!u)throw Error(`signin`);
  var sub=await reg.pushManager.getSubscription();
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:!0,applicationServerKey:key()});
  var me=await role()||{};
- await Hw(P(V,`devices/${u.uid}/tokens/${deviceId()}`),{token:JSON.stringify(sub),platform:`web`,role:me.role||`patient`,...(me.clinicId?{clinicId:me.clinicId}:{}),updatedAt:Date.now()},{merge:!0});
+ var did=deviceId();
+ await Hw(P(V,`devices/${u.uid}/tokens/${did}`),{token:JSON.stringify(sub),platform:`web`,role:me.role||`patient`,...(me.clinicId?{clinicId:me.clinicId}:{}),updatedAt:Date.now()},{merge:!0});
+ try{var ids={};ids[did]=Date.now();await Hw(P(V,`devices/${u.uid}`),{ids:ids,updatedAt:Date.now()},{merge:!0})}catch(e){}
  return {ok:!0}}
 window.__ayaPushEnable=enable;
 async function confirmAttendance(clinicId,bookingId){var u=ET.currentUser;if(!u)throw Error(`signin`);

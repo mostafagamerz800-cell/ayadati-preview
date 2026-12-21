@@ -243,6 +243,8 @@ service cloud.firestore {
       allow get, list: if id == 'current';
       allow write: if isAdmin();
     }
+    // Who counts as a trusted sender. Writable by nobody from a client, not even an admin in the
+    // app: the marker is set from the console, so no account can make itself a sender.
     match /serviceAccounts/{uid} {
       allow get: if signed() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -1029,11 +1031,26 @@ service cloud.firestore {
     // scheduled runner) reads them with admin credentials, so no client can list another
     // person's device tokens. A row carries the push token and the clinic it serves, which
     // is how a new booking reaches the right clinic's phones.
+    match /devices/{uid} {
+      // The ids of this account's own devices. The app keeps them here so the sender can fetch
+      // one patient's devices by id. There is no list permission for the sender: it cannot walk
+      // every device in the system, only the ids of the one patient whose booking it is sending.
+      allow get: if (signed() && request.auth.uid == uid) || isService();
+      allow list: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ids', 'updatedAt'])
+        && request.resource.data.updatedAt is int
+        && request.resource.data.ids is map
+        && request.resource.data.ids.size() <= 20;
+      allow delete: if signed() && request.auth.uid == uid;
+    }
     match /devices/{uid}/tokens/{tokenId} {
       // The owner reads and writes their own device rows. The sender, marked in
-      // serviceAccounts, may also read them: a reminder has to reach the patient's own
-      // devices, and the sender runs as an account that is not the patient.
-      allow get, list: if (signed() && request.auth.uid == uid) || isService();
+      // serviceAccounts, may fetch one row by its id for the patient whose booking it is
+      // sending, and may not list: a list permission here would be a way to collect every
+      // device in the system one account at a time.
+      allow get: if (signed() && request.auth.uid == uid) || isService();
+      allow list: if signed() && request.auth.uid == uid;
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['token', 'platform', 'clinicId', 'role', 'updatedAt'])
         && request.resource.data.token is string
