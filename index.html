@@ -296,12 +296,25 @@ try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener(`message`,
 setTimeout(fromUrl,1200);window.addEventListener(`hashchange`,function(){setTimeout(fromUrl,300)});
 function chip(text,sub){var b=document.createElement(`button`);b.type=`button`;b.setAttribute(`style`,`display:flex;align-items:center;gap:8px;margin:10px 0 0;min-height:42px;padding:0 16px;border:1px solid #cfe0d6;border-radius:999px;background:#eaf3ee;color:#123f35;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer`);b.innerHTML=`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#123f35" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>${text}</span>`;b.onclick=async function(){b.disabled=!0;var sp=b.querySelector(`span`);sp.textContent=`جارٍ التفعيل…`;try{var r=await enable();if(r.ok){sp.textContent=`تم تفعيل الإشعارات`;setTimeout(function(){b.remove()},1600)}else{sp.textContent=`لم يُسمح بالإشعارات`;b.disabled=!1}}catch(e){sp.textContent=`تعذّر التفعيل. حاول مرة أخرى.`;b.disabled=!1}};return b}
 function note(text){var p=document.createElement(`p`);p.setAttribute(`style`,`margin:8px 0 0;font-size:13.5px;line-height:1.8;color:#5b7268`);p.textContent=text;return p}
+var leadDone=``;
+async function myClinic(){try{var u=ET.currentUser;if(!u)return ``;var s=await Rw(P(V,`users/${u.uid}`));return s.exists()?(s.data().clinicId||``):``}catch(e){return ``}}
+async function leadCard(){var host=document.getElementById(`settings-screen`);if(!host||host.dataset.ayaLead)return;
+ var c=await myClinic();if(!c)return;host.dataset.ayaLead=`1`;
+ var mins=60;try{var d=await Rw(P(V,`clinics/${c}`));if(d.exists()&&typeof d.data().reminderLeadMinutes===`number`)mins=d.data().reminderLeadMinutes}catch(e){}
+ var box=document.createElement(`div`);box.dir=`rtl`;
+ box.setAttribute(`style`,`margin:16px 0 0;background:#fff;border:1px solid #e4ded0;border-radius:18px;padding:16px;font:400 14px/1.8 "Tajawal",system-ui,-apple-system,"Segoe UI",sans-serif;color:#123f35`);
+ box.innerHTML=`<strong style="display:block;font-size:15px;margin-bottom:4px">تذكير المريض</strong><p style="margin:0 0 12px;font-size:13.5px;color:#5b7268">كم دقيقة قبل الموعد نرسل التذكير؟ الافتراضي ٦٠ دقيقة.</p><div style="display:flex;gap:8px;align-items:center"><input id="aya-lead" type="number" min="15" max="1440" step="15" inputmode="numeric" value="`+mins+`" style="flex:1;min-height:46px;border:1px solid #cfe0d6;border-radius:14px;padding:0 14px;font:inherit;color:#123f35;background:#f7f4ec"><button type="button" id="aya-lead-save" style="min-height:46px;padding:0 22px;border:0;border-radius:999px;background:#123f35;color:#fff;font:600 15px/1 system-ui;cursor:pointer">حفظ</button></div><p id="aya-lead-state" role="status" style="margin:8px 0 0;font-size:13px;color:#8a5a00;min-height:18px"></p>`;
+ host.appendChild(box);
+ var st=box.querySelector(`#aya-lead-state`);
+ box.querySelector(`#aya-lead-save`).onclick=async function(){var v=parseInt(box.querySelector(`#aya-lead`).value,10);if(!(v>=15&&v<=1440)){st.textContent=`اختر رقمًا بين ١٥ و١٤٤٠ دقيقة.`;return}
+  st.textContent=`جارٍ الحفظ…`;try{await Hw(P(V,`clinics/${c}`),{reminderLeadMinutes:v},{merge:!0});st.textContent=`حُفظ. سنذكّر المرضى قبل الموعد بـ `+ar2(v)+` دقيقة.`}catch(e){st.textContent=`تعذّر الحفظ. حاول مرة أخرى.`}}}
+function ar2(n){try{return window.__ar?window.__ar(n):String(n)}catch(e){return String(n)}}
 var last=``;
-function tick(){if(!supported())return;if(Notification.permission===`granted`)return;
+function tick(){leadCard();if(!supported())return;if(Notification.permission===`granted`)return;
  var host=null;
  var dash=document.getElementById(`dashboard-screen`);
  var bookHead=[...document.querySelectorAll(`h2`)].find(function(h){return (h.textContent||``).trim()===`تم حجز الموعد`});
- if(bookHead){host=bookHead.parentElement;if(!host||host.dataset.ayaPush)return;if(!last.startsWith(`book:`)){last=`book:`;host.appendChild(note(`نرسل لك تذكيرًا قبل الموعد بساعة، وفيه زرّان: تأكيد الحضور أو الإلغاء.`));host.appendChild(chip(`ذكّرني قبل الموعد`,!0))}return}
+ if(bookHead){host=bookHead.parentElement;if(!host||host.dataset.ayaPush)return;if(!last.startsWith(`book:`)){last=`book:`;host.appendChild(note(`نرسل لك تذكيرًا قبل الموعد، وفيه زرّان: تأكيد الحضور أو الإلغاء.`));host.appendChild(chip(`ذكّرني قبل الموعد`,!0))}return}
  if(dash){if(dash.dataset.ayaPush)return;last=`dash:`;var box=document.createElement(`div`);box.setAttribute(`style`,`margin:0 0 14px`);box.appendChild(chip(`فعّل إشعارات الحجوزات`,!0));dash.insertBefore(box,dash.firstChild);dash.dataset.ayaPush=`1`}}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaPushT);window.__ayaPushT=setTimeout(tick,900)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
 try{Zi(ET,function(u){if(u&&!u.isAnonymous)setTimeout(tick,1500)})}catch(e){}})();
