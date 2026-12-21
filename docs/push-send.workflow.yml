@@ -1,0 +1,65 @@
+name: ayadati-push
+
+# The Apps Script poller detects a new booking or an approaching appointment and dispatches
+# here with the devices to reach. Nothing else can trigger it: no schedule, no manual runs.
+on:
+  repository_dispatch:
+    types: [ayadati-push]
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the dispatch
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: |
+          set -euo pipefail
+          echo "$PAYLOAD" | jq -e '.title and (.subscriptions | type == "array") and (.subscriptions | length > 0)' >/dev/null \
+            || { echo "::error::dispatch is missing a title or subscriptions; nothing was sent"; exit 1; }
+          echo "$PAYLOAD" | jq -r '"\(.subscriptions | length) device(s): \(.title)"'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install web-push
+        run: npm install --no-audit --no-fund web-push@3
+
+      - name: Send
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          VAPID_PUBLIC: ${{ secrets.AYADATI_VAPID_PUBLIC }}
+          VAPID_PRIVATE: ${{ secrets.AYADATI_VAPID_PRIVATE }}
+          VAPID_SUBJECT: ${{ secrets.AYADATI_VAPID_SUBJECT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VAPID_PUBLIC:-}" ] || [ -z "${VAPID_PRIVATE:-}" ] || [ -z "${VAPID_SUBJECT:-}" ]; then
+            echo "::error::the VAPID secrets are missing (AYADATI_VAPID_PUBLIC, AYADATI_VAPID_PRIVATE, AYADATI_VAPID_SUBJECT); nothing was sent"
+            exit 1
+          fi
+          node --input-type=module -e '
+            import webpush from "web-push";
+            const p = JSON.parse(process.env.PAYLOAD);
+            webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE);
+            const body = JSON.stringify({
+              title: p.title, body: p.body || "", kind: p.kind || "info",
+              bookingId: p.bookingId || "", clinicId: p.clinicId || "",
+              tag: p.tag || "aya-booking", url: p.url || "/",
+            });
+            let ok = 0, gone = [], failed = [];
+            for (const sub of p.subscriptions) {
+              try { await webpush.sendNotification(sub, body, { TTL: 900 }); ok++; }
+              catch (e) {
+                const code = e && e.statusCode;
+                if (code === 404 || code === 410) gone.push(sub.endpoint);
+                else failed.push(`${code || "?"} ${e && e.body ? String(e.body).slice(0, 120) : e.message}`);
+              }
+            }
+            console.log(`sent ${ok}, expired ${gone.length}, failed ${failed.length}`);
+            if (gone.length) console.log("EXPIRED:", JSON.stringify(gone));
+            if (failed.length) { console.log("::error::" + failed.length + " send(s) failed: " + failed.join(" | ")); process.exit(1); }
+          '
