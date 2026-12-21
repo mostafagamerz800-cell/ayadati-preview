@@ -1,3 +1,6 @@
+> **ملاحظة (22 ديسمبر 2026):** أُلغي طريق GitHub Actions. الطريق العامل الآن هو عامل Cloudflare،
+> وموصوف في `docs/push-worker.md`. هذا الملف محفوظ للسياق التاريخي فقط.
+
 # Push notifications
 
 Web push, free tier only: no Blaze, no Cloud Functions, no FCM certificate. The browser
