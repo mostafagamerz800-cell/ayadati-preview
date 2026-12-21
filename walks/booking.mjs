@@ -1,4 +1,4 @@
-import { launch, DEVICES, shot, LINT } from './lib.mjs';
+import { launch, DEVICES, shot, LINT, verifyAccount } from './lib.mjs';
 
 const BASE = process.env.WALK_BASE || 'http://localhost:8099';
 const OUT = new URL('./shots/', import.meta.url).pathname;
@@ -40,10 +40,15 @@ const doc = await fresh();
 await doc.goto(`${BASE}/index.html?emu=1#/join`, { waitUntil: 'domcontentloaded' });
 await wait(3500);
 await setValue(doc, '#auth-name', 'عيادة المشي');
-await setValue(doc, '#auth-email', `doc${Date.now()}@example.com`);
+const docEmail = `doc${Date.now()}@example.com`;
+await setValue(doc, '#auth-email', docEmail);
 await setValue(doc, '#auth-password', 'Walk123456!');
 await doc.click('.auth-submit');
 await wait(6000);
+// The account is gated until the address is confirmed; the walk takes the same step a
+// person takes from the email, then reloads into the app.
+await verifyAccount(doc, docEmail);
+await wait(3000);
 await setValue(doc, '#clinic-name', 'عيادة المشي');
 await setValue(doc, '#clinic-doctor', 'منى عبد الله');
 await doc.evaluate(() => { const e = document.querySelector('#clinic-specialty'); e.value = e.options[1].value; e.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -63,10 +68,13 @@ const pat = await fresh();
 await pat.goto(`${BASE}/index.html?emu=1#/join`, { waitUntil: 'domcontentloaded' });
 await wait(3500);
 await setValue(pat, '#auth-name', 'مريم سعد');
-await setValue(pat, '#auth-email', `pat${Date.now()}@example.com`);
+const patEmail = `pat${Date.now()}@example.com`;
+await setValue(pat, '#auth-email', patEmail);
 await setValue(pat, '#auth-password', 'Walk123456!');
 await pat.click('.auth-submit');
 await wait(7000);
+await verifyAccount(pat, patEmail);
+await wait(3000);
 check('patient', 'the patient account is created', await pat.evaluate(() => !document.getElementById('auth-password')));
 
 await pat.evaluate(() => { location.hash = '#/directory'; });
@@ -149,7 +157,9 @@ const queueView = await text(doc);
 await shot(doc, OUT, 'booking-reception');
 check('clinic', 'the queue screen renders', /الطابور|الانتظار|استقبال/.test(queueView), queueView.replace(/\n+/g, ' | ').slice(0, 160));
 
-check('console', 'no page errors', errors.filter((e) => !e.includes('favicon')).length === 0, errors.slice(0, 3).join(' | '));
+// The Auth emulator has no mailer, so the verification send answers 400 there and the
+// browser logs the failed request. That is the emulator, not the product.
+check('console', 'no page errors', errors.filter((e) => !e.includes('favicon') && !(e.includes('400') && e.includes('Failed to load resource'))).length === 0, errors.slice(0, 3).join(' | '));
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);

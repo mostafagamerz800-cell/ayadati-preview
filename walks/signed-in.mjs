@@ -1,4 +1,4 @@
-import { launch, openPage, shot, LINT } from './lib.mjs';
+import { launch, openPage, shot, LINT, verifyAccount } from './lib.mjs';
 import fs from 'node:fs';
 
 const BASE = process.env.WALK_BASE || 'http://localhost:8099';
@@ -37,6 +37,26 @@ const afterSignup = await page.evaluate(() => ({ hash: location.hash, text: docu
 await shot(page, OUT, 'signed-in-after-signup');
 check('signup', 'a throwaway account is created and the app leaves the auth screen', !afterSignup.text.includes('كلمة المرور'), afterSignup.hash);
 check('signup', 'the clinic registration form opens', afterSignup.text.includes('سجّل عيادتك') || afterSignup.hash !== '#/join', afterSignup.text.replace(/\n+/g, ' | ').slice(0, 80));
+
+// An account is created at signup but the app is gated until the address is confirmed.
+const gate = await page.evaluate(() => {
+  const g = document.getElementById('verify-gate');
+  return g ? { shown: getComputedStyle(g).display !== 'none', text: g.innerText.replace(/\n+/g, ' | ').slice(0, 200) } : null;
+});
+check('signup', 'an unverified account is stopped at the confirmation screen',
+  !!(gate && gate.shown && gate.text.includes('انتظار تأكيد البريد')), JSON.stringify(gate).slice(0, 140));
+check('signup', 'the screen names the address the message went to',
+  !!(gate && gate.text.includes(email)), (gate && gate.text) ? gate.text.slice(0, 90) : 'no gate');
+await shot(page, OUT, 'signup-gate');
+
+const verifiedNow = await verifyAccount(page, email);
+check('signup', 'opening the confirmation link marks the account verified', verifiedNow === true, String(verifiedNow));
+await new Promise((r) => setTimeout(r, 3000));
+const afterVerify = await page.evaluate(() => {
+  const g = document.getElementById('verify-gate');
+  return { gated: !!(g && getComputedStyle(g).display !== 'none'), text: document.getElementById('root').innerText.replace(/\n+/g, ' | ').slice(0, 160) };
+});
+check('signup', 'a verified account passes the screen and reaches the clinic form', afterVerify.gated === false && afterVerify.text.includes('سجّل عيادتك'), afterVerify.text.slice(0, 90));
 
 // 2. every signed-in route the account can reach
 const routes = ['#/dashboard', '#/patient', '#/messages', '#/accounting', '#/notifications', '#/settings', '#/my-clinics', '#/reception-team'];

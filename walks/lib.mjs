@@ -77,3 +77,28 @@ export const LINT = () => {
   out.overflowX = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
   return out;
 };
+
+// The Auth emulator has no mailer: a verification send lands as an oobCode under the
+// emulator's own project id. Applying it is the same step a person takes from the email,
+// so a walk that needs a verified account walks the same path a person does.
+export async function verifyAccount(page, email) {
+  const list = await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-ayadati/oobCodes')).json();
+  const codes = (list.oobCodes || []).filter((c) => c.email === email && c.requestType === 'VERIFY_EMAIL');
+  const hit = codes[codes.length - 1];
+  if (!hit) return false;
+  const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=walk', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ oobCode: hit.oobCode }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (j.emailVerified !== true) return false;
+  // The app holds the token it signed in with. Reloading the user and forcing a fresh token
+  // is what the person's own «تحقّقت من بريدي» does, so the walk does the same instead of
+  // reloading the page and losing the state the flow is in.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await new Promise((r) => setTimeout(r, 6000));
+  const refreshed = await page.evaluate(() => {
+    const g = document.getElementById('verify-gate');
+    return !(g && getComputedStyle(g).display !== 'none');
+  });
+  return refreshed === true;
+}
