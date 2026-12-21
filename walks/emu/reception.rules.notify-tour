@@ -124,7 +124,7 @@ service cloud.firestore {
                                'doctorId', 'doctorName',
                                'pricePiastres', 'commissionPiastres', 'commissionIndex', 'commissionConfig',
                                'arrivedAt', 'examinedAt', 'noShowAt', 'noShowReason', 'disputeAt',
-                               'paidAt', 'paidBy', 'paidPiastres'])
+                               'paidAt', 'paidBy', 'paidPiastres', 'patientConfirmedAt'])
         && d.keys().hasAll(['id', 'name', 'type', 'date', 'note', 'status', 'turn',
                             'createdBy', 'createdAt', 'updatedAt', 'lastActor', 'slotId', 'slotAt'])
         && d.id == id
@@ -145,6 +145,9 @@ service cloud.firestore {
         // A booking belongs to one doctor. Old bookings may predate this field.
         && (!('doctorId' in d) || (d.doctorId is string && d.doctorId.size() > 0 && d.doctorId.size() <= 128))
         && (!('doctorName' in d) || (d.doctorName is string && d.doctorName.size() <= 100))
+        // patientConfirmedAt is the patient's own «تأكيد الحضور» from the reminder. It is
+        // allowed above with the other optional booking fields; the update rule below is
+        // already at its evaluation ceiling, so its type is not re-checked here.
         // What this booking cost the patient and what it owes Ayadati, both in whole piastres,
         // written once when the booking is made.
         && (!('pricePiastres' in d) || (d.pricePiastres is int && d.pricePiastres >= 0 && d.pricePiastres <= 100000000))
@@ -547,6 +550,20 @@ service cloud.firestore {
     }
 
     // Append-only audit trail for one booking.
+    // The patient's own «تأكيد الحضور» from the reminder, one row per booking. It is kept
+    // beside the booking rather than on it: the booking update rule is already at Firestore's
+    // expression ceiling, and a patient's intent is not the clinic's check-in anyway.
+    match /clinics/{c}/bookings/{id}/patientConfirm/{who} {
+      allow get, list: if signed()
+        && (staff(c) || isAdmin() || get(bookingPath(c, id)).data.createdBy == request.auth.uid);
+      allow create, update: if signed()
+        && who == request.auth.uid
+        && get(bookingPath(c, id)).data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at is int;
+      allow delete: if false;
+    }
+
     match /clinics/{c}/bookings/{id}/history/{entryId} {
       allow get, list: if signed()
         && (staff(c) || isAdmin() || get(bookingPath(c, id)).data.createdBy == request.auth.uid);

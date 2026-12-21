@@ -284,6 +284,16 @@ async function enable(){var u=ET.currentUser;if(!u)throw Error(`signin`);
  await Hw(P(V,`devices/${u.uid}/tokens/${deviceId()}`),{token:JSON.stringify(sub),platform:`web`,role:me.role||`patient`,...(me.clinicId?{clinicId:me.clinicId}:{}),updatedAt:Date.now()},{merge:!0});
  return {ok:!0}}
 window.__ayaPushEnable=enable;
+async function confirmAttendance(clinicId,bookingId){var u=ET.currentUser;if(!u)throw Error(`signin`);
+ await Hw(P(V,`clinics/${clinicId}/bookings/${bookingId}/patientConfirm/${u.uid}`),{at:Date.now()},{merge:!0})}
+async function cancelBooking(clinicId,bookingId){return $E(bookingId,clinicId,`cancelled`,`patient`)}
+function toast(text,ok){var d=document.createElement(`div`);d.dir=`rtl`;d.setAttribute(`style`,`position:fixed;left:14px;right:14px;bottom:18px;z-index:10001;margin:0 auto;max-width:430px;background:`+(ok?`#123f35`:`#8a2b2b`)+`;color:#fff;border-radius:16px;padding:13px 16px;font:600 14px/1.7 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 16px 40px rgba(16,57,49,.3)`);d.textContent=text;document.body.appendChild(d);setTimeout(function(){d.remove()},4200)}
+async function act(action,clinicId,bookingId){if(!clinicId||!bookingId)return;try{if(action===`cancel`){await cancelBooking(clinicId,bookingId);toast(`أُلغي الحجز، والعيادة ترى الإلغاء الآن.`,!0)}else{await confirmAttendance(clinicId,bookingId);toast(`تم تأكيد حضورك، والعيادة تراه في الحجز.`,!0)}}catch(e){toast(`تعذّر تنفيذ الطلب. افتح حجوزاتي وحاول من هناك.`,!1)}}
+window.__ayaPushAction=act;window.__ayaConfirm=confirmAttendance;window.__ayaCancel=cancelBooking;
+function fromUrl(){var m=(window.location.hash||``).match(/[?&](confirm|cancel)=([A-Za-z0-9_-]{1,64})/);if(!m)return;var c=(window.location.hash.match(/[?&]clinic=([A-Za-z0-9_-]{1,64})/)||[])[1]||``;
+ window.location.hash=`#/patient`;act(m[1]===`cancel`?`cancel`:`confirm`,c,m[2])}
+try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener(`message`,function(e){var d=e.data||{};if(d.type===`aya-push-open`){var m=String(d.url||``).match(/[?&](confirm|cancel)=([A-Za-z0-9_-]{1,64})/),c=String(d.url||``).match(/[?&]clinic=([A-Za-z0-9_-]{1,64})/);if(m)act(m[1]===`cancel`?`cancel`:`confirm`,c?c[1]:``,m[2])}})}catch(e){}
+setTimeout(fromUrl,1200);window.addEventListener(`hashchange`,function(){setTimeout(fromUrl,300)});
 function chip(text,sub){var b=document.createElement(`button`);b.type=`button`;b.setAttribute(`style`,`display:flex;align-items:center;gap:8px;margin:10px 0 0;min-height:42px;padding:0 16px;border:1px solid #cfe0d6;border-radius:999px;background:#eaf3ee;color:#123f35;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer`);b.innerHTML=`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#123f35" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>${text}</span>`;b.onclick=async function(){b.disabled=!0;var sp=b.querySelector(`span`);sp.textContent=`جارٍ التفعيل…`;try{var r=await enable();if(r.ok){sp.textContent=`تم تفعيل الإشعارات`;setTimeout(function(){b.remove()},1600)}else{sp.textContent=`لم يُسمح بالإشعارات`;b.disabled=!1}}catch(e){sp.textContent=`تعذّر التفعيل. حاول مرة أخرى.`;b.disabled=!1}};return b}
 function note(text){var p=document.createElement(`p`);p.setAttribute(`style`,`margin:8px 0 0;font-size:13.5px;line-height:1.8;color:#5b7268`);p.textContent=text;return p}
 var last=``;
@@ -291,7 +301,7 @@ function tick(){if(!supported())return;if(Notification.permission===`granted`)re
  var host=null;
  var dash=document.getElementById(`dashboard-screen`);
  var bookHead=[...document.querySelectorAll(`h2`)].find(function(h){return (h.textContent||``).trim()===`تم حجز الموعد`});
- if(bookHead){host=bookHead.parentElement;if(!host||host.dataset.ayaPush)return;if(!last.startsWith(`book:`)){last=`book:`;host.appendChild(note(`نرسل لك تذكيرًا قبل الموعد بنصف ساعة، وفيه زرّان: تأكيد الحضور أو الإلغاء.`));host.appendChild(chip(`ذكّرني قبل الموعد`,!0))}return}
+ if(bookHead){host=bookHead.parentElement;if(!host||host.dataset.ayaPush)return;if(!last.startsWith(`book:`)){last=`book:`;host.appendChild(note(`نرسل لك تذكيرًا قبل الموعد بساعة، وفيه زرّان: تأكيد الحضور أو الإلغاء.`));host.appendChild(chip(`ذكّرني قبل الموعد`,!0))}return}
  if(dash){if(dash.dataset.ayaPush)return;last=`dash:`;var box=document.createElement(`div`);box.setAttribute(`style`,`margin:0 0 14px`);box.appendChild(chip(`فعّل إشعارات الحجوزات`,!0));dash.insertBefore(box,dash.firstChild);dash.dataset.ayaPush=`1`}}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaPushT);window.__ayaPushT=setTimeout(tick,900)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
 try{Zi(ET,function(u){if(u&&!u.isAnonymous)setTimeout(tick,1500)})}catch(e){}})();
