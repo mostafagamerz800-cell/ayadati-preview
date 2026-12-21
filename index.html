@@ -309,8 +309,15 @@ async function leadCard(){var host=document.getElementById(`settings-screen`);if
  box.querySelector(`#aya-lead-save`).onclick=async function(){var v=parseInt(box.querySelector(`#aya-lead`).value,10);if(!(v>=15&&v<=1440)){st.textContent=`اختر رقمًا بين ١٥ و١٤٤٠ دقيقة.`;return}
   st.textContent=`جارٍ الحفظ…`;try{await Hw(P(V,`clinics/${c}`),{reminderLeadMinutes:v},{merge:!0});st.textContent=`حُفظ. سنذكّر المرضى قبل الموعد بـ `+ar2(v)+` دقيقة.`}catch(e){st.textContent=`تعذّر الحفظ. حاول مرة أخرى.`}}}
 function ar2(n){try{return window.__ar?window.__ar(n):String(n)}catch(e){return String(n)}}
+async function badgeRows(){var arts=[...document.querySelectorAll(`article[data-booking-id]`)].filter(function(a){return !a.dataset.ayaBadge});if(!arts.length)return;
+ var c=await myClinic();if(!c)return;
+ for(var k=0;k<arts.length;k++){var a=arts[k];a.dataset.ayaBadge=`1`;var id=a.getAttribute(`data-booking-id`);if(!id)continue;
+  try{var snap=await Vw(Qp(V,`clinics/${c}/bookings/${id}/patientConfirm`));if(snap.empty)continue;
+   var pill=document.createElement(`span`);pill.setAttribute(`style`,`display:inline-flex;align-items:center;gap:5px;margin-inline-start:8px;padding:3px 10px;border-radius:999px;background:#eaf3ee;color:#123f35;font:600 12px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;border:1px solid #cfe0d6`);
+   pill.innerHTML=`<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#123f35" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>أكد حضوره`;
+   var host=a.querySelector(`.queue-person`)||a;host.appendChild(pill)}catch(e){}}}
 var last=``;
-function tick(){leadCard();if(!supported())return;if(Notification.permission===`granted`)return;
+function tick(){leadCard();badgeRows();if(!supported())return;if(Notification.permission===`granted`)return;
  var host=null;
  var dash=document.getElementById(`dashboard-screen`);
  var bookHead=[...document.querySelectorAll(`h2`)].find(function(h){return (h.textContent||``).trim()===`تم حجز الموعد`});
