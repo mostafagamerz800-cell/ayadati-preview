@@ -20,6 +20,9 @@ rules_version = '2';
 //     before the write, and the role the caller actually holds.
 //  8. Clinic presentation content and the public clinic directory are their own documents
 //     instead of code and instead of a full clinics list.
+//  9. The reminder sender reads a patient's device rows and writes one status document per
+//     clinic, so a refused send is visible on the clinic's own screen. Both are limited to an
+//     account listed in serviceAccounts, and the status document is read-only for everyone else.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -1027,7 +1030,10 @@ service cloud.firestore {
     // person's device tokens. A row carries the push token and the clinic it serves, which
     // is how a new booking reaches the right clinic's phones.
     match /devices/{uid}/tokens/{tokenId} {
-      allow get, list: if signed() && request.auth.uid == uid;
+      // The owner reads and writes their own device rows. The sender, marked in
+      // serviceAccounts, may also read them: a reminder has to reach the patient's own
+      // devices, and the sender runs as an account that is not the patient.
+      allow get, list: if (signed() && request.auth.uid == uid) || isService();
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['token', 'platform', 'clinicId', 'role', 'updatedAt'])
         && request.resource.data.token is string
@@ -1043,6 +1049,12 @@ service cloud.firestore {
                 && request.resource.data.clinicId.size() > 0
                 && request.resource.data.clinicId.size() <= 128));
       allow delete: if signed() && request.auth.uid == uid;
+    }
+    // What the sender last managed to do for this clinic. The clinic's staff read it, so a
+    // refused send shows on their screen instead of failing in silence; only the sender writes it.
+    match /clinics/{c}/status/{docId} {
+      allow get, list: if signed() && (staff(c) || isAdmin());
+      allow write: if isService();
     }
     // A clinic's staff invitations. The invitee reads the one they were sent, before they are
     // a member; the clinic writes them.
