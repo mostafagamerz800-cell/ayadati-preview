@@ -49,6 +49,21 @@ check('signup', 'the screen names the address the message went to',
   !!(gate && gate.text.includes(email)), (gate && gate.text) ? gate.text.slice(0, 90) : 'no gate');
 await shot(page, OUT, 'signup-gate');
 
+// The resend cannot be hammered: one click starts a cooldown that counts down in Arabic-Indic
+// digits, and the message above it still reports what the send actually did.
+await page.evaluate(() => { const b = document.getElementById('verify-gate-resend'); if (b) b.click(); });
+await new Promise((r) => setTimeout(r, 1600));
+const cooldown = await page.evaluate(() => {
+  const b = document.getElementById('verify-gate-resend');
+  const st = document.getElementById('verify-gate-state');
+  return { text: b ? b.textContent.trim() : '', disabled: b ? b.disabled : null, state: st ? st.textContent.trim() : '' };
+});
+check('signup', 'the resend button counts down in Arabic-Indic digits and locks',
+  /[٠-٩]/.test(cooldown.text) && cooldown.disabled === true && /ثانية/.test(cooldown.text), JSON.stringify(cooldown).slice(0, 120));
+check('signup', 'the cooldown still reports what the send really did',
+  cooldown.state.includes('أُرسلت') || cooldown.state.includes('تعذّر'), cooldown.state.slice(0, 90));
+await shot(page, OUT, 'signup-gate-cooldown');
+
 const verifiedNow = await verifyAccount(page, email);
 check('signup', 'opening the confirmation link marks the account verified', verifiedNow === true, String(verifiedNow));
 await new Promise((r) => setTimeout(r, 3000));
