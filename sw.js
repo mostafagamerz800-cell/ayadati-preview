@@ -14,8 +14,8 @@ self.addEventListener('push', (event) => {
     dir: 'rtl',
     tag: d.tag || 'aya-booking',
     renotify: true,
-    icon: '/brand-logo.png',
-    badge: '/brand-logo.png',
+    icon: 'doctor-landing-logo.png',
+    badge: 'doctor-landing-logo.png',
     data: { url: d.url || '/', bookingId: d.bookingId || '', kind: d.kind || 'info' },
   };
   if (d.kind === 'reminder') {
@@ -30,7 +30,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  let url = data.url || '/';
+  let url = data.url || self.registration.scope;
   if (event.action === 'confirm' && data.bookingId) url = '/?v=push#/patient?confirm=' + encodeURIComponent(data.bookingId);
   else if (event.action === 'cancel' && data.bookingId) url = '/?v=push#/patient?cancel=' + encodeURIComponent(data.bookingId);
   event.waitUntil((async () => {
