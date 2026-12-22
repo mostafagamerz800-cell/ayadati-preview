@@ -1045,15 +1045,26 @@ async function bioPanel(){
  if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);
  ayaBioKey=id;
  if(!bio)return;
- var host=document.querySelector(`main`);
- if(!host)return;
  var el2=document.createElement(`section`);el2.id=`aya-bio-card`;
- el2.style.cssText=`margin:14px;padding:14px 16px;border-radius:16px;background:#f4f1ea;border:1px solid #e6dfd0`;
- var h=document.createElement(`h2`);h.textContent=`لمحة عنك`;h.style.cssText=`margin:0 0 6px;font-size:1rem;color:#173b36`;
- var p=document.createElement(`p`);p.textContent=bio;p.style.cssText=`margin:0;font-size:.9rem;line-height:1.9;color:#3a4a45`;
+ var h=document.createElement(`h2`);h.textContent=`لمحة عن الطبيب`;
+ var p=document.createElement(`p`);p.textContent=bio;
+ var top=document.querySelector(`.aya-profile-top`);
+ var hero=top&&top.parentElement?top.parentElement:null;
+ if(hero){
+  el2.style.cssText=`margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.12)`;
+  h.style.cssText=`margin:0 0 6px;font-size:.85rem;color:#dff0e6;font-weight:700`;
+  p.style.cssText=`margin:0;font-size:.92rem;line-height:1.9;color:#f7f4ee;white-space:pre-wrap`;
+  hero.appendChild(el2);
+ } else {
+  var host=document.querySelector(`main`);
+  if(!host)return;
+  el2.style.cssText=`margin:14px;padding:14px 16px;border-radius:16px;background:#f4f1ea;border:1px solid #e6dfd0`;
+  h.style.cssText=`margin:0 0 6px;font-size:1rem;color:#173b36`;
+  p.style.cssText=`margin:0;font-size:.9rem;line-height:1.9;color:#3a4a45;white-space:pre-wrap`;
+  var ratings=document.getElementById(`clinic-ratings`);
+  if(ratings&&ratings.parentElement)ratings.parentElement.insertBefore(el2,ratings);else host.appendChild(el2);
+ }
  el2.appendChild(h);el2.appendChild(p);
- var ratings=document.getElementById(`clinic-ratings`);
- if(ratings&&ratings.parentElement)ratings.parentElement.insertBefore(el2,ratings);else host.appendChild(el2);
 }
 function tick(){build();adminBadge();ratingsPanel();bioPanel()}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaVerifyT);window.__ayaVerifyT=setTimeout(tick,700)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
