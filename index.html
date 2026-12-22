@@ -370,9 +370,9 @@ async function build(){
  regWrap.appendChild(document.createTextNode(`رقم القيد في النقابة`));
  var reg=el(`input`,{id:`aya-reg`,inputmode:`numeric`,autocomplete:`off`,maxlength:`20`});
  regWrap.appendChild(reg);fs.appendChild(regWrap);
- var regState=el(`p`,{class:`clinic-profile-readonly`,role:`status`,id:`aya-reg-state`},``);fs.appendChild(regState);
  var save=el(`button`,{class:`portal-button`,type:`button`,id:`aya-reg-save`},`حفظ رقم القيد`);
  save.style.marginTop=`6px`;fs.appendChild(save);
+ var regState=el(`p`,{class:`clinic-profile-readonly`,role:`status`,id:`aya-reg-state`},``);fs.appendChild(regState);
  save.onclick=async function(){
   var v=num(reg.value);save.disabled=!0;regState.textContent=`جارٍ الحفظ…`;
   if(v.length<3){regState.textContent=`اكتب رقم القيد كما هو في شهادة النقابة.`;save.disabled=!1;return}
@@ -384,7 +384,10 @@ async function build(){
   var wrap=el(`div`,{class:`clinic-profile-field`});
   wrap.appendChild(el(`span`,{},r.label));
   var f=el(`input`,{type:`file`,accept:`image/jpeg,image/png`,id:`aya-file-`+r.doc});
-  f.style.padding=`6px 0`;wrap.appendChild(f);
+  f.style.display=`none`;f.setAttribute(`aria-hidden`,`true`);f.tabIndex=-1;
+  var pick=el(`button`,{class:`portal-button`,type:`button`,id:`aya-pick-`+r.doc},`اختر صورة`);
+  pick.style.marginTop=`6px`;pick.onclick=function(){f.click()};
+  wrap.appendChild(pick);wrap.appendChild(f);
   var hint=el(`span`,{class:`clinic-profile-readonly`},r.hint);hint.style.fontSize=`.78rem`;wrap.appendChild(hint);
   var st=el(`span`,{class:`clinic-profile-readonly`},`لم تُرفع بعد.`);st.setAttribute(`data-aya-state`,r.doc);st.style.fontSize=`.8rem`;wrap.appendChild(st);
   f.onchange=async function(){
@@ -395,6 +398,7 @@ async function build(){
     if(!out.ok){st.textContent=`الصورة ما زالت أكبر من الحد (${arabic(kb(out.bytes))} كيلوبايت، والحد ${arabic(kb(r.bytes))}). جرّب صورة أصغر أو أوضح من مسافة أقرب.`;f.value=``;return}
     await Hw(P(V,`clinics/${id}/media/${r.doc}`),{data:out.data,mime:out.mime,width:out.width,updatedAt:Date.now()});
     st.textContent=`تم الرفع. الحجم ${arabic(kb(out.bytes))} كيلوبايت.`;
+    try{var pk=document.getElementById(`aya-pick-`+r.doc);if(pk)pk.textContent=`استبدال الصورة`}catch(e){}
     try{window.dispatchEvent(new Event(`aya:verification-updated`))}catch(e){}
    }catch(e){st.textContent=`تعذّر رفع الصورة. حاول صورة أخرى.`}
    f.value=``;
