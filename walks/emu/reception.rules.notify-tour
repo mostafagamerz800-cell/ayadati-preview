@@ -50,7 +50,7 @@ service cloud.firestore {
     // cannot grant itself anything, and changing the sender means editing this line and
     // republishing the rules. That is the whole rotation procedure: edit, publish, done.
     function sender() {
-      return signed() && request.auth.uid == '4El5WkPGcEavkMrOU4xXQCVp0Kn2';
+      return signed() && request.auth.uid == 'W13MhNKQKWQRYZv8wC6Q8loRJpO2';
     }
 
     // A patient's own threads, across every clinic they have written to. This is the one
@@ -325,7 +325,8 @@ service cloud.firestore {
       // A signed-in app asks for a clinic id it is about to create, or one it no longer owns.
       // Reading a document that does not exist reveals nothing, so it is allowed and answers
       // "not found" instead of a permission error; an existing clinic still needs ownership.
-      allow get: if signed() && (!exists(clinicPath(c)) || ownerOf(c) || staff(c) || isAdmin());
+      allow get: if signed() && (!exists(clinicPath(c)) || ownerOf(c) || staff(c) || isAdmin()
+        || (sender() && c == 'clinic-4rot386rvs'));
       // A doctor's own clinics: the query is filtered by ownerUid == their uid, so a list
       // here can only ever return clinics that account owns.
       allow list: if isAdmin() || (signed() && resource.data.ownerUid == request.auth.uid);
@@ -446,7 +447,13 @@ service cloud.firestore {
     // ---------- bookings ----------
     match /clinics/{c}/bookings/{id} {
       // An admin runs the clinic list, not the patients: no admin read on bookings.
-      allow get, list: if signed() && (staff(c) || resource.data.createdBy == request.auth.uid);
+      // The reminder sender is the one exception, and only for the pilot clinic: it has to
+      // know which bookings fall inside the lead time to remind anyone, and rules cannot
+      // filter by field, so it can read that clinic's bookings and nothing else. A machine
+      // account holding every patient's name and phone is not something to carry into
+      // production; this must move to a PII-free reminders queue before the first real clinic.
+      allow get, list: if signed() && (staff(c) || resource.data.createdBy == request.auth.uid
+        || (sender() && c == 'clinic-4rot386rvs'));
 
       // A patient books a real slot: booking, slot lock, contact card and alert item
       // are written in one batch, and each one is checked against the others.
