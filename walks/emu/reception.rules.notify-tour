@@ -394,6 +394,44 @@ service cloud.firestore {
       allow delete: if signed() && ownerOf(c);
     }
 
+    // ---------- a patient's file inside one clinic ----------
+    // The medical record belongs to the clinic, not to the platform and not to the patient's
+    // account: only the clinic's own doctors can open it. The card carries a name and a phone;
+    // the visits carry what was written in the room. No other clinic can see either, the
+    // receptionist is kept out of the visits, and nothing here is ever public.
+    function clinicDoctor(c) {
+      return signed() && (ownerOf(c) || role(c, 'doctor'));
+    }
+    match /clinics/{c}/files/{fileId} {
+      function fileShape(d) {
+        return d.keys().hasOnly(['id', 'name', 'phone', 'createdAt', 'updatedAt', 'createdBy'])
+          && d.keys().hasAll(['id', 'name', 'createdAt', 'updatedAt'])
+          && d.id == fileId
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+          && (!('phone' in d) || (d.phone is string && d.phone.size() <= 20))
+          && d.createdAt is int && d.updatedAt is int;
+      }
+      function visitShape(d) {
+        return d.keys().hasOnly(['id', 'at', 'diagnosis', 'notes', 'rx', 'bookingId',
+                                 'createdAt', 'updatedAt', 'createdBy'])
+          && d.keys().hasAll(['id', 'at', 'createdAt', 'updatedAt'])
+          && d.at is int
+          && (!('diagnosis' in d) || (d.diagnosis is string && d.diagnosis.size() <= 1000))
+          && (!('notes' in d) || (d.notes is string && d.notes.size() <= 4000))
+          && (!('rx' in d) || (d.rx is string && d.rx.size() <= 2000))
+          && d.createdAt is int && d.updatedAt is int;
+      }
+      allow get, list: if clinicDoctor(c);
+      allow create, update: if clinicDoctor(c) && fileShape(request.resource.data);
+      allow delete: if false;
+      match /visits/{visitId} {
+        allow get, list: if clinicDoctor(c);
+        allow create, update: if clinicDoctor(c) && visitShape(request.resource.data)
+          && visitId.size() > 0 && visitId.size() <= 128;
+        allow delete: if false;
+      }
+    }
+
     // A clinic's booking count for the month, in its own document so a patient never needs to
     // read the clinic record, which holds the clinic's phone number. Nothing here is private.
     match /clinicCounters/{c} {

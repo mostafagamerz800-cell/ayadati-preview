@@ -300,6 +300,367 @@ function chip(text,sub){var b=document.createElement(`button`);b.type=`button`;b
 function note(text){var p=document.createElement(`p`);p.setAttribute(`style`,`margin:8px 0 0;font-size:13.5px;line-height:1.8;color:#5b7268`);p.textContent=text;return p}
 var leadDone=``;
 async function myClinic(){try{var u=ET.currentUser;if(!u)return ``;var s=await Rw(P(V,`users/${u.uid}`));return s.exists()?(s.data().clinicId||``):``}catch(e){return ``}}
+/* ===== Patient file and prescription =====
+   One file per patient inside one clinic: clinics/{clinic}/files/{patientUid}, with the visits in a
+   subcollection. Only the clinic's own doctors can read or write either, by rule. Nothing here is
+   ever public, and nothing about a patient leaves this screen. */
+var pfOpenState = { clinic: '', fileId: '', bookingId: '', name: '', phone: '', visits: [], exists: false, clinicName: '', doctorName: '', logo: '' };
+
+function pfAr(v) { try { return window.__ar ? window.__ar(v) : String(v); } catch (e) { return String(v); } }
+function pfNum(n) { return pfAr(String(n)); }
+function pfDay(ms) { try { return new Date(ms).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
+function pfClock(ms) { try { return new Date(ms).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+function pfEsc(t) { return String(t == null ? '' : t).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); }
+
+function pfStyle() {
+  if (document.getElementById('pf-style')) return;
+  var s = document.createElement('style');
+  s.id = 'pf-style';
+  s.textContent = [
+    '.pf-veil{position:fixed;inset:0;z-index:9000;background:rgba(16,57,49,.32);display:flex;align-items:stretch;justify-content:center;overflow:auto;direction:rtl}',
+    '.pf-sheet{background:#f7f4ee;width:100%;max-width:760px;min-height:100%;box-shadow:0 10px 40px rgba(16,57,49,.18);display:flex;flex-direction:column}',
+    '.pf-head{position:sticky;top:0;z-index:2;background:#103931;color:#f7f4ee;padding:14px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
+    '.pf-head-t{flex:1;min-width:0}',
+    '.pf-head h2{margin:0;font-size:1.05rem;font-weight:700;line-height:1.5}',
+    '.pf-head .pf-sub{font-size:.8rem;color:#cfe0d6;margin:2px 0 0}',
+    '.pf-x{flex:none;background:rgba(255,255,255,.12);color:#f7f4ee;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:.85rem;cursor:pointer}',
+    '.pf-body{padding:14px 14px 28px;display:flex;flex-direction:column;gap:14px}',
+    '.pf-card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 0 rgba(16,57,49,.06),0 1px 3px rgba(16,57,49,.05)}',
+    '.pf-card h3{margin:0 0 10px;font-size:.95rem;color:#103931;display:flex;align-items:center;gap:8px}',
+    '.pf-card h3 .pf-count{background:#eef4f0;color:#103931;border-radius:999px;padding:2px 9px;font-size:.8rem}',
+    '.pf-facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}',
+    '.pf-facts li{background:#f4efe6;border-radius:10px;padding:6px 10px;font-size:.85rem;color:#3c544b}',
+    '.pf-facts b{color:#103931;font-weight:700}',
+    '.pf-field{display:block;margin:0 0 10px}',
+    '.pf-field span{display:block;font-size:.85rem;color:#4a6157;margin-bottom:5px}',
+    '.pf-field textarea,.pf-field input{width:100%;box-sizing:border-box;border:1px solid #d9e2db;border-radius:12px;padding:10px 12px;font:inherit;font-size:.92rem;line-height:1.7;color:#103931;background:#fcfdfc;resize:vertical}',
+    '.pf-field textarea:focus,.pf-field input:focus{outline:2px solid #c99a2e;outline-offset:1px;border-color:#c99a2e}',
+    '.pf-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
+    '.pf-btn{border:0;border-radius:12px;padding:11px 16px;font:inherit;font-size:.92rem;font-weight:700;cursor:pointer;background:#eef4f0;color:#103931}',
+    '.pf-btn.primary{background:#103931;color:#fff}',
+    '.pf-btn.ghost{background:#fff;border:1px solid #d9e2db}',
+    '.pf-btn[disabled]{opacity:.55;cursor:default}',
+    '.pf-note{margin:0;font-size:.82rem;color:#6b8078}',
+    '.pf-visit{border-top:1px solid #eef1ee;padding:12px 0 2px}',
+    '.pf-visit:first-of-type{border-top:0;padding-top:0}',
+    '.pf-visit-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 6px}',
+    '.pf-visit-head b{color:#103931;font-size:.9rem}',
+    '.pf-visit-head small{color:#6b8078;font-size:.78rem}',
+    '.pf-line{margin:0 0 6px;font-size:.9rem;line-height:1.8;color:#22382f;white-space:pre-wrap}',
+    '.pf-line em{display:block;font-style:normal;font-size:.78rem;color:#6b8078;margin-bottom:2px}',
+    '.pf-empty{margin:0;font-size:.9rem;color:#5d7268;line-height:1.8}',
+    '.pf-print-preview{background:#fff;border-radius:6px;padding:22px;box-shadow:0 1px 4px rgba(16,57,49,.12);color:#103931}',
+    '.pf-print-preview .pf-pp-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #103931;padding-bottom:10px;margin-bottom:12px}',
+    '.pf-print-preview .pf-pp-head img{width:54px;height:54px;object-fit:cover;border-radius:10px}',
+    '.pf-print-preview h4{margin:0;font-size:1.05rem}',
+    '.pf-print-preview .pf-pp-meta{margin:0;font-size:.8rem;color:#4a6157}',
+    '.pf-print-preview h5{margin:14px 0 6px;font-size:.95rem;color:#103931}',
+    '.pf-print-preview .pf-pp-body{font-size:.95rem;line-height:2;white-space:pre-wrap}',
+    '.pf-print-preview .pf-pp-foot{margin-top:18px;border-top:1px solid #d9e2db;padding-top:8px;font-size:.78rem;color:#5d7268;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+    '.pf-patients{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}',
+    '.pf-patients li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 0 rgba(16,57,49,.06)}',
+    '.pf-patients .pf-who{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}',
+    '.pf-patients .pf-who b{color:#103931;font-size:.92rem}',
+    '.pf-patients .pf-who small{color:#6b8078;font-size:.78rem}',
+    '.pf-open{background:#103931;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}',
+    '.pf-search{width:100%;box-sizing:border-box;border:1px solid #d9e2db;border-radius:12px;padding:9px 12px;font:inherit;font-size:.9rem;margin-bottom:10px}',
+    '.pf-row-btn{background:#eef4f0;color:#103931;border:0;border-radius:9px;padding:6px 11px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;margin-inline-start:6px}',
+    '@media print{body>*{display:none!important}.pf-veil{position:static!important;background:#fff!important;display:block!important}.pf-head,.pf-body>*:not(.pf-print-preview),.pf-x{display:none!important}.pf-sheet{max-width:none!important;box-shadow:none!important;background:#fff!important}.pf-body{padding:0!important}.pf-print-preview{box-shadow:none!important;padding:0!important}}'
+  ].join('\n');
+  document.head.appendChild(s);
+}
+
+
+/* The file is read and written over the same REST endpoint the app itself uses for public data,
+   with the signed-in doctor's own token, so the rules judge every read and write as that doctor. */
+var PF_PROJECT = 'calm-plate-hkm2h';
+var PF_DB = 'ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0';
+var PF_KEY = 'AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A';
+function pfEmu() { return location.search.indexOf('emu=1') >= 0; }
+function pfBase() {
+  var root = pfEmu() ? 'http://127.0.0.1:8081' : 'https://firestore.googleapis.com';
+  return root + '/v1/projects/' + PF_PROJECT + '/databases/' + encodeURIComponent(PF_DB) + '/documents';
+}
+async function pfToken() {
+  var u = ET.currentUser; if (!u) throw new Error('signin');
+  return await u.getIdToken();
+}
+function pfEnc(obj) {
+  var f = {};
+  Object.keys(obj).forEach(function (k) {
+    var v = obj[k];
+    if (v == null) return;
+    if (typeof v === 'number') f[k] = { integerValue: String(Math.round(v)) };
+    else if (typeof v === 'boolean') f[k] = { booleanValue: v };
+    else f[k] = { stringValue: String(v) };
+  });
+  return f;
+}
+function pfDec(doc) {
+  var out = { id: String((doc.name || '').split('/').pop() || '') };
+  var f = doc.fields || {};
+  Object.keys(f).forEach(function (k) {
+    var v = f[k];
+    if (v.integerValue != null) out[k] = Number(v.integerValue);
+    else if (v.booleanValue != null) out[k] = !!v.booleanValue;
+    else if (v.stringValue != null) out[k] = v.stringValue;
+    else if (v.doubleValue != null) out[k] = Number(v.doubleValue);
+  });
+  return out;
+}
+async function pfGet(path) {
+  var tok = await pfToken();
+  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
+  var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('read ' + r.status);
+  return pfDec(await r.json());
+}
+async function pfList(path) {
+  var tok = await pfToken();
+  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + '?pageSize=300' + (pfEmu() ? '' : '&key=' + PF_KEY);
+  var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+  if (r.status === 404) return [];
+  if (!r.ok) throw new Error('list ' + r.status);
+  var j = await r.json();
+  return (j.documents || []).map(pfDec);
+}
+async function pfWrite(path, fields) {
+  var tok = await pfToken();
+  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
+  var r = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: pfEnc(fields) }) });
+  if (!r.ok) { var t = ''; try { t = await r.text(); } catch (e) {} throw new Error('write ' + r.status + ' ' + t.slice(0, 120)); }
+  return true;
+}
+
+async function pfClinicHeader(c) {
+  var out = { name: '', doctor: '', logo: '' };
+  try { var d = await pfGet('clinics/' + c); if (d) { out.name = String(d.name || ''); out.doctor = String(d.doctorName || ''); } } catch (e) {}
+  try { var u = ET.currentUser; if (u && !out.doctor) { var ud = await pfGet('users/' + u.uid); if (ud) out.doctor = String(ud.name || ''); } } catch (e) {}
+  try { var m = await pfGet('clinics/' + c + '/media/clinicPhoto'); if (m && m.data) out.logo = String(m.data); } catch (e) {}
+  return out;
+}
+
+async function pfLoadVisits(c, fileId) {
+  try {
+    var list = await pfList('clinics/' + c + '/files/' + fileId + '/visits');
+    return list.map(function (v) { return { id: v.id, at: Number(v.at || 0), diagnosis: String(v.diagnosis || ''), notes: String(v.notes || ''), rx: String(v.rx || ''), bookingId: String(v.bookingId || '') }; })
+      .sort(function (a, b) { return b.at - a.at; });
+  } catch (e) { return []; }
+}
+
+function pfOverlay() { return document.getElementById('pf-veil'); }
+function pfClose() { var v = pfOverlay(); if (v) v.remove(); }
+
+async function pfOpen(c, fileId, seed) {
+  pfStyle();
+  pfClose();
+  pfOpenState = { clinic: c, fileId: fileId, bookingId: (seed && seed.bookingId) || '', name: (seed && seed.name) || '', phone: (seed && seed.phone) || '', visits: [], exists: false, clinicName: '', doctorName: '', logo: '' };
+  var veil = document.createElement('div');
+  veil.className = 'pf-veil';
+  veil.id = 'pf-veil';
+  veil.innerHTML = '<section class="pf-sheet" role="dialog" aria-modal="true" aria-label="ملف المريض">' +
+    '<header class="pf-head"><h2>ملف المريض</h2><p class="pf-sub">جارٍ فتح الملف…</p><button class="pf-x" type="button">إغلاق</button></header>' +
+    '<div class="pf-body"><p class="pf-empty">جارٍ فتح الملف…</p></div></section>';
+  document.body.appendChild(veil);
+  veil.querySelector('.pf-x').addEventListener('click', pfClose);
+  veil.addEventListener('click', function (ev) { if (ev.target === veil) pfClose(); });
+
+  var doc = null;
+  try { var d = await pfGet('clinics/' + c + '/files/' + fileId); if (d) doc = d; } catch (e) {}
+  var head = await pfClinicHeader(c);
+  pfOpenState.clinicName = head.name; pfOpenState.doctorName = head.doctor; pfOpenState.logo = head.logo;
+  if (doc) {
+    pfOpenState.exists = true;
+    pfOpenState.name = String(doc.name || pfOpenState.name);
+    pfOpenState.phone = String(doc.phone || pfOpenState.phone);
+  }
+  pfOpenState.visits = await pfLoadVisits(c, fileId);
+  if (!pfOverlay()) return;
+  pfRender();
+}
+
+function pfRender() {
+  var veil = pfOverlay(); if (!veil) return;
+  var st = pfOpenState;
+  var visitsHtml = st.visits.length ? st.visits.map(function (v, i) {
+    return '<article class="pf-visit" data-i="' + i + '">' +
+      '<p class="pf-visit-head"><b>' + pfDay(v.at) + '</b><small>' + pfClock(v.at) + '</small></p>' +
+      (v.diagnosis ? '<p class="pf-line"><em>التشخيص</em>' + pfEsc(v.diagnosis) + '</p>' : '') +
+      (v.notes ? '<p class="pf-line"><em>ملاحظات الزيارة</em>' + pfEsc(v.notes) + '</p>' : '') +
+      (v.rx ? '<p class="pf-line"><em>الوصفة</em>' + pfEsc(v.rx) + '</p>' : '') +
+      '<div class="pf-actions"><button class="pf-btn ghost" type="button" data-pf-print="' + i + '">معاينة الوصفة للطباعة</button></div>' +
+      '</article>';
+  }).join('') : '<p class="pf-empty">لا توجد زيارات مكتوبة بعد. أول زيارة تكتبها هنا تفتح سجل المريض في هذه العيادة.</p>';
+
+  veil.querySelector('.pf-sheet').innerHTML =
+    '<header class="pf-head"><div class="pf-head-t"><h2>' + pfEsc(st.name || 'مريض') + '</h2>' +
+    '<p class="pf-sub">' + pfEsc(st.clinicName || '') + (st.doctorName ? ' · ' + pfEsc(st.doctorName) : '') + '</p></div>' +
+    '<button class="pf-x" type="button">إغلاق</button></header>' +
+    '<div class="pf-body">' +
+      '<section class="pf-card"><h3>بطاقة المريض</h3><ul class="pf-facts">' +
+        '<li>الاسم <b>' + pfEsc(st.name || '—') + '</b></li>' +
+        '<li>الهاتف <b>' + pfEsc(st.phone || 'غير مسجّل') + '</b></li>' +
+        '<li>الزيارات <b>' + pfNum(st.visits.length) + '</b></li>' +
+      '</ul><p class="pf-note" style="margin-top:10px">هذا الملف لا يظهر إلا لأطباء هذه العيادة، ولا يظهر في أي إشعار.</p></section>' +
+      '<section class="pf-card"><h3>زيارة جديدة</h3>' +
+        '<label class="pf-field"><span>التشخيص</span><textarea id="pf-dx" rows="2" placeholder="ما وجدته في الكشف"></textarea></label>' +
+        '<label class="pf-field"><span>ملاحظات الزيارة</span><textarea id="pf-notes" rows="3" placeholder="ما قاله المريض، والفحص، وما طلبت إعادته"></textarea></label>' +
+        '<label class="pf-field"><span>الوصفة</span><textarea id="pf-rx" rows="3" placeholder="الدواء، الجرعة، ومدة الاستخدام"></textarea></label>' +
+        '<div class="pf-actions"><button class="pf-btn primary" type="button" id="pf-save">حفظ الزيارة</button>' +
+        '<button class="pf-btn ghost" type="button" id="pf-print-blank">معاينة الوصفة للطباعة</button>' +
+        '<span class="pf-note" id="pf-msg"></span></div></section>' +
+      '<section class="pf-card"><h3>الزيارات <span class="pf-count">' + pfNum(st.visits.length) + '</span></h3>' + visitsHtml + '</section>' +
+    '</div>';
+
+  veil.querySelector('.pf-x').addEventListener('click', pfClose);
+  veil.querySelector('#pf-save').addEventListener('click', pfSave);
+  veil.querySelector('#pf-print-blank').addEventListener('click', function () { pfPreview({ at: Date.now(), diagnosis: (document.getElementById('pf-dx') || {}).value || '', notes: (document.getElementById('pf-notes') || {}).value || '', rx: (document.getElementById('pf-rx') || {}).value || '' }); });
+  Array.prototype.forEach.call(veil.querySelectorAll('[data-pf-print]'), function (b) {
+    b.addEventListener('click', function () { var v = pfOpenState.visits[Number(b.getAttribute('data-pf-print'))]; if (v) pfPreview(v); });
+  });
+}
+
+async function pfSave() {
+  var st = pfOpenState;
+  var u = ET.currentUser;
+  var msg = document.getElementById('pf-msg');
+  var btn = document.getElementById('pf-save');
+  if (!u) { if (msg) msg.textContent = 'سجّل الدخول من حساب العيادة أولًا.'; return; }
+  var dx = (document.getElementById('pf-dx') || {}).value || '';
+  var notes = (document.getElementById('pf-notes') || {}).value || '';
+  var rx = (document.getElementById('pf-rx') || {}).value || '';
+  dx = dx.trim().slice(0, 1000); notes = notes.trim().slice(0, 4000); rx = rx.trim().slice(0, 2000);
+  if (!dx && !notes && !rx) { if (msg) msg.textContent = 'اكتب التشخيص أو الملاحظات أو الوصفة قبل الحفظ.'; return; }
+  if (btn) { btn.disabled = true; }
+  if (msg) msg.textContent = 'جارٍ الحفظ…';
+  var now = Date.now();
+  try {
+    if (!st.exists) {
+      await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId, {
+        id: st.fileId, name: (st.name || 'مريض').slice(0, 100),
+        phone: st.phone ? String(st.phone).slice(0, 20) : '',
+        createdAt: now, updatedAt: now, createdBy: u.uid
+      });
+      st.exists = true;
+    }
+    var vid = 'v' + now.toString(36);
+    await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, {
+      id: vid, at: now,
+      diagnosis: dx, notes: notes, rx: rx,
+      bookingId: st.bookingId || '',
+      createdAt: now, updatedAt: now, createdBy: u.uid
+    });
+    await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, {
+      id: vid, at: now, diagnosis: dx, notes: notes, rx: rx, bookingId: st.bookingId || '',
+      createdAt: now, updatedAt: now, createdBy: u.uid
+    }).catch(function () {});
+    st.visits = await pfLoadVisits(st.clinic, st.fileId);
+    pfRender();
+    var m2 = document.getElementById('pf-msg'); if (m2) m2.textContent = st.visits.length ? 'حُفظت الزيارة في ملف المريض.' : 'لم تُحفظ الزيارة. أعد المحاولة.';
+    try { document.dispatchEvent(new CustomEvent('aya:file-updated', { detail: { clinic: st.clinic } })); } catch (e) {}
+  } catch (e) {
+    if (msg) msg.textContent = 'لم تُحفظ الزيارة. تحقّق من الاتصال وأعد المحاولة.';
+    if (btn) btn.disabled = false;
+  }
+}
+
+function pfPreview(v) {
+  var st = pfOpenState;
+  pfStyle();
+  var old = document.getElementById('pf-preview-veil'); if (old) old.remove();
+  var veil = document.createElement('div');
+  veil.className = 'pf-veil'; veil.id = 'pf-preview-veil';
+  var logo = st.logo && st.logo.indexOf('data:') === 0 ? '<img src="' + st.logo + '" alt="شعار العيادة">' : '';
+  veil.innerHTML = '<section class="pf-sheet" role="dialog" aria-modal="true" aria-label="معاينة الوصفة">' +
+    '<header class="pf-head"><h2>معاينة الوصفة</h2><p class="pf-sub">هكذا تخرج الورقة من الطابعة.</p><button class="pf-x" type="button">رجوع</button></header>' +
+    '<div class="pf-body"><div class="pf-print-preview" id="pf-print-sheet">' +
+      '<div class="pf-pp-head">' + logo + '<div><h4>' + pfEsc(st.clinicName || 'عيادتي حالًا') + '</h4>' +
+      '<p class="pf-pp-meta">' + (st.doctorName ? pfEsc(st.doctorName) : '') + '</p></div></div>' +
+      '<p class="pf-pp-meta">المريض: <b>' + pfEsc(st.name || '—') + '</b> · التاريخ: ' + pfDay(v.at || Date.now()) + '</p>' +
+      (v.diagnosis ? '<h5>التشخيص</h5><div class="pf-pp-body">' + pfEsc(v.diagnosis) + '</div>' : '') +
+      (v.rx ? '<h5>الوصفة</h5><div class="pf-pp-body">' + pfEsc(v.rx) + '</div>' : '') +
+      (v.notes ? '<h5>ملاحظات</h5><div class="pf-pp-body">' + pfEsc(v.notes) + '</div>' : '') +
+      '<div class="pf-pp-foot"><span>عيادتي حالًا</span><span>التوقيع: ' + (st.doctorName ? pfEsc(st.doctorName) : '—') + '</span></div>' +
+    '</div>' +
+    '<div class="pf-actions" style="margin-top:14px"><button class="pf-btn primary" type="button" id="pf-do-print">اطبع الوصفة</button><span class="pf-note">تُطبع الورقة وحدها، بلا شاشة ولا أزرار.</span></div>' +
+    '</div></section>';
+  document.body.appendChild(veil);
+  veil.querySelector('.pf-x').addEventListener('click', function () { veil.remove(); });
+  veil.querySelector('#pf-do-print').addEventListener('click', function () { try { window.print(); } catch (e) {} });
+}
+
+/* A patients list on the doctor's screen, and a way into a patient's file from the queue. */
+async function pfPatientsPanel() {
+  var host = document.querySelector('.clinical-unavailable');
+  if (!host || host.dataset.pfReady === '1') return;
+  var c = await myClinic(); if (!c) return;
+  host.dataset.pfReady = '1';
+  host.setAttribute('style', 'display:block;background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 0 rgba(16,57,49,.06)');
+  host.innerHTML = '<h3 style="margin:0 0 4px;font-size:.95rem;color:#103931">ملفات المرضى</h3>' +
+    '<p style="margin:0 0 10px;font-size:.82rem;color:#6b8078">سجل كل مريض في هذه العيادة. لا يراه غير أطبائها.</p>' +
+    '<input class="pf-search" id="pf-q" type="search" placeholder="ابحث بالاسم أو الهاتف" aria-label="ابحث في ملفات المرضى">' +
+    '<ul class="pf-patients" id="pf-list"><li><span class="pf-who"><small>جارٍ التحميل…</small></span></li></ul>';
+  pfStyle();
+  var list = document.getElementById('pf-list');
+  var files = [];
+  try {
+    var rowsRaw = await pfList('clinics/' + c + '/files');
+    files = rowsRaw.map(function (x) { return { id: x.id, name: String(x.name || 'مريض'), phone: String(x.phone || ''), updatedAt: Number(x.updatedAt || 0) }; });
+  } catch (e) { files = []; }
+  files.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+  function draw(filter) {
+    var f = String(filter || '').trim().toLowerCase();
+    var rows = files.filter(function (x) { return !f || x.name.toLowerCase().indexOf(f) >= 0 || x.phone.indexOf(f) >= 0; });
+    if (!rows.length) {
+      list.innerHTML = '<li><span class="pf-who"><small>' + (files.length ? 'لا ملف يطابق بحثك.' : 'لا ملفات بعد. تُفتح الملفات من طابور اليوم، أو من زر «الملف» بجانب أي مريض.') + '</small></span></li>';
+      return;
+    }
+    list.innerHTML = rows.map(function (x) {
+      return '<li><span class="pf-who"><b>' + pfEsc(x.name) + '</b><small>' + (x.phone ? pfEsc(x.phone) : 'بلا هاتف') + (x.updatedAt ? ' · آخر تحديث ' + pfDay(x.updatedAt) : '') + '</small></span>' +
+        '<button class="pf-open" type="button" data-pf-file="' + pfEsc(x.id) + '" data-pf-name="' + pfEsc(x.name) + '" data-pf-phone="' + pfEsc(x.phone) + '">فتح الملف</button></li>';
+    }).join('');
+  }
+  draw('');
+  var q = document.getElementById('pf-q'); if (q) q.addEventListener('input', function () { draw(q.value); });
+  list.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-pf-file]'); if (!b) return;
+    pfOpen(c, b.getAttribute('data-pf-file'), { name: b.getAttribute('data-pf-name'), phone: b.getAttribute('data-pf-phone') });
+  });
+}
+
+function pfQueueButtons() {
+  var arts = document.querySelectorAll('.doctor-queue article[data-booking-id]');
+  Array.prototype.forEach.call(arts, function (a) {
+    if (a.querySelector('[data-pf-open]')) return;
+    var head = a.querySelector('.queue-person') || a;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'pf-row-btn'; b.setAttribute('data-pf-open', a.getAttribute('data-booking-id')); b.textContent = 'الملف';
+    head.appendChild(b);
+    b.addEventListener('click', async function () {
+      var c = await myClinic(); if (!c) return;
+      var bookingId = b.getAttribute('data-pf-open');
+      var seed = { bookingId: bookingId, name: '', phone: '' };
+      var uid = '';
+      try {
+        var d = await pfGet('clinics/' + c + '/bookings/' + bookingId);
+        if (d) { seed.name = String(d.name || ''); seed.phone = String(d.phone || ''); uid = String(d.patientUid || ''); }
+      } catch (e) {}
+      if (!seed.name) { var nm = a.querySelector('.queue-person h3'); seed.name = nm ? nm.textContent.trim() : ''; }
+      if (!uid) { alert('لا يمكن فتح ملف لهذا الحجز: الحجز بلا حساب مريض.'); return; }
+      pfOpen(c, uid, seed);
+    });
+  });
+}
+
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); } catch (e) {} }
+try {
+  var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
+  pfMo.observe(document.documentElement, { childList: true, subtree: true });
+} catch (e) {}
+window.addEventListener('hashchange', function () { setTimeout(pfTick, 500); });
+setTimeout(pfTick, 1200);
+
 async function leadCard(){var host=document.getElementById(`settings-screen`);if(!host||host.dataset.ayaLead)return;
  var c=await myClinic();if(!c)return;host.dataset.ayaLead=`1`;
  var mins=60;try{var d=await Rw(P(V,`clinics/${c}`));if(d.exists()&&typeof d.data().reminderLeadMinutes===`number`)mins=d.data().reminderLeadMinutes}catch(e){}
