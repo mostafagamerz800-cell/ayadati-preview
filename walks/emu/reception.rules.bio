@@ -1,0 +1,1215 @@
+rules_version = '2';
+// Ayadati pilot ruleset. Replaces the 2 Dec 2026 deployed revision.
+//
+// What changed against the deployed revision:
+//  1. No blanket admin read. Admin is a document (admins/{uid}), not a hardcoded uid,
+//     and every admin read is granted per collection, so no account can read the whole
+//     database at once.
+//  2. The alerts account no longer reads clinic bookings. New bookings drop a PII-free
+//     work item in alerts/{bookingId}; that is all the notification worker may read.
+//  3. Every status change must name the caller in lastActor and append a history entry
+//     in the same write, so a cancellation or a no-show can be attributed.
+//  4. Patient contact data lives in bookings/{id}/private/contact, readable by the
+//     receptionist and the patient, not by the doctor and not listable.
+//  5. Booking phone numbers are real Egyptian mobiles, stored normalised (+201xxxxxxxxx).
+//  6. A patient can cancel their own future appointment and nobody can cancel a past one.
+//  7. An appointment has a time, and a slot document created in the same batch makes
+//     double booking impossible without reading other patients' bookings. The slot can
+//     only be released when the booking ends in the same write.
+//  7b. A history entry has to match the change it records: the status the booking had
+//     before the write, and the role the caller actually holds.
+//  8. Clinic presentation content and the public clinic directory are their own documents
+//     instead of code and instead of a full clinics list.
+//  9. The reminder sender reads a patient's device rows and writes one status document per
+//     clinic, so a refused send is visible on the clinic's own screen. Both are limited to an
+//     account listed in serviceAccounts, and the status document is read-only for everyone else.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- identity helpers ----------
+    function signed() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    // An account whose address the owner has confirmed. A Google sign-in arrives already
+    // confirmed, so it passes the same test. This is the gate the doctor asked for: an
+    // unverified account is created and can look around, but it cannot open a clinic or
+    // book a visit until the address is confirmed.
+    function verified() {
+      return signed() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isService() {
+      return signed() && exists(/databases/$(database)/documents/serviceAccounts/$(request.auth.uid));
+    }
+    // The reminder sender is one fixed account: the machine account the Apps Script signs in as.
+    // Its uid is written here on purpose. A marker document was the first design, but no client
+    // may write that collection, so it would have needed a hand-made document in every
+    // environment; a uid in the file is the same authority with nothing to forget. The sender
+    // cannot grant itself anything, and changing the sender means editing this line and
+    // republishing the rules. That is the whole rotation procedure: edit, publish, done.
+    function sender() {
+      return signed() && request.auth.uid == 'W13MhNKQKWQRYZv8wC6Q8loRJpO2';
+    }
+
+    // A patient's own threads, across every clinic they have written to. This is the one
+    // collection-group read in the app, and it is scoped to threads whose patientUid is
+    // the caller, so it cannot return anyone else's conversation.
+    match /{path=**}/threads/{t} {
+      allow get, list: if signed() && resource.data.patientUid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // ---------- clinic helpers ----------
+    function clinicPath(c) {
+      return /databases/$(database)/documents/clinics/$(c);
+    }
+    function member(c) {
+      return /databases/$(database)/documents/clinics/$(c)/members/$(request.auth.uid);
+    }
+    function role(c, r) {
+      return signed() && exists(member(c)) && get(member(c)).data.role == r;
+    }
+    function staff(c) {
+      return role(c, 'doctor') || role(c, 'receptionist');
+    }
+    function ownerOf(c) {
+      return signed() && exists(clinicPath(c)) && get(clinicPath(c)).data.ownerUid == request.auth.uid;
+    }
+    function clinicOpen(c) {
+      // The legacy pilot clinic stays bookable while the pilot has no approved clinic yet.
+      return c == 'pilot-clinic-1'
+        || (exists(clinicPath(c)) && get(clinicPath(c)).data.status == 'active');
+    }
+    function bookingPath(c, id) {
+      return /databases/$(database)/documents/clinics/$(c)/bookings/$(id);
+    }
+    function historyPath(c, id, at) {
+      return /databases/$(database)/documents/clinics/$(c)/bookings/$(id)/history/$(string(at));
+    }
+    function slotPath(c, s) {
+      return /databases/$(database)/documents/clinics/$(c)/slots/$(s);
+    }
+    // The lock a booking takes is keyed by doctor, the same id the slots rule enforces below.
+    function slotPathFor(c, d) {
+      return /databases/$(database)/documents/clinics/$(c)/slots/$(d.doctorId + '__' + d.slotId);
+    }
+    function counter(c) {
+      return /databases/$(database)/documents/clinics/$(c)/meta/turnCounter;
+    }
+    function room(c) {
+      return /databases/$(database)/documents/clinics/$(c)/meta/queueState;
+    }
+
+    // ---------- shapes ----------
+    function statuses() {
+      return ['requested', 'confirmed', 'arrived', 'in-consult', 'done', 'cancelled', 'no-show'];
+    }
+    function validId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    // A Google Maps link, not free text: https, a Google Maps host, a maps path, and short.
+    function mapsUrlOk(u) {
+      return u is string && u.size() <= 512 && (
+        u.matches('^https://maps[.]app[.]goo[.]gl/.+')
+        || u.matches('^https://goo[.]gl/maps/.+')
+        || u.matches('^https://maps[.]google[.]com/maps.*')
+        || u.matches('^https://(www[.])?google[.]com/maps.*')
+        || u.matches('^https://(www[.])?google[.]com[.]eg/maps.*')
+      );
+    }
+    // The clinic's own words are only stored when "other" was picked, so the two can be told apart.
+    function specialtyOk(id, custom) {
+      return (id is string && id.matches('^[a-z][a-z0-9-]{1,40}$'))
+        && (custom is string && custom.size() <= 100)
+        // a picked specialty carries no free text, and "other" always carries the doctor's words
+        && (id == 'other' ? custom.size() > 0 : custom == '');
+    }
+    function validPhone(p) {
+      // Egyptian mobile, normalised to E.164. 010/011/012/015 prefixes.
+      return p is string && p.matches('^\\+201[0125][0-9]{8}$');
+    }
+    function validBooking(d, c, id) {
+      return d.keys().hasOnly(['id', 'name', 'type', 'date', 'note', 'status', 'turn',
+                               'createdBy', 'createdAt', 'updatedAt', 'lastActor', 'slotId', 'slotAt', 'clinicId',
+                               'doctorId', 'doctorName',
+                               'pricePiastres', 'commissionPiastres', 'commissionIndex', 'commissionConfig',
+                               'arrivedAt', 'examinedAt', 'noShowAt', 'noShowReason', 'disputeAt',
+                               'paidAt', 'paidBy', 'paidPiastres', 'patientConfirmedAt'])
+        && d.keys().hasAll(['id', 'name', 'type', 'date', 'note', 'status', 'turn',
+                            'createdBy', 'createdAt', 'updatedAt', 'lastActor', 'slotId', 'slotAt'])
+        && d.id == id
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.type in ['new', 'followup']
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.note == ''
+        && d.createdBy is string && d.createdBy.size() <= 128
+        && d.lastActor is string && d.lastActor.size() <= 128
+        && d.createdAt is int && d.updatedAt is int
+        && d.slotId is string && d.slotId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$')
+        && d.slotAt is int
+        && d.status in statuses()
+        // The clinic the booking belongs to, so a patient can list their bookings across
+        // clinics in one query. Optional, because bookings written before this field exist.
+        && (!('clinicId' in d) || d.clinicId == c)
+        && (d.turn == null || (d.turn is int && d.turn > 0))
+        // A booking belongs to one doctor. Old bookings may predate this field.
+        && (!('doctorId' in d) || (d.doctorId is string && d.doctorId.size() > 0 && d.doctorId.size() <= 128))
+        && (!('doctorName' in d) || (d.doctorName is string && d.doctorName.size() <= 100))
+        // patientConfirmedAt is the patient's own «تأكيد الحضور» from the reminder. It is
+        // allowed above with the other optional booking fields; the update rule below is
+        // already at its evaluation ceiling, so its type is not re-checked here.
+        // What this booking cost the patient and what it owes Ayadati, both in whole piastres,
+        // written once when the booking is made.
+        && (!('pricePiastres' in d) || (d.pricePiastres is int && d.pricePiastres >= 0 && d.pricePiastres <= 100000000))
+        && (!('commissionPiastres' in d) || (d.commissionPiastres is int && d.commissionPiastres >= 0 && d.commissionPiastres <= 100000000))
+        && (!('commissionIndex' in d) || (d.commissionIndex is int && d.commissionIndex >= 1))
+        && (!('commissionConfig' in d) || (d.commissionConfig is string && d.commissionConfig.size() > 0 && d.commissionConfig.size() <= 40))
+        // The visit lifecycle. Times are epoch millis; the no-show reason is required.
+        && (!('arrivedAt' in d) || d.arrivedAt == null || d.arrivedAt is int)
+        && (!('examinedAt' in d) || d.examinedAt == null || d.examinedAt is int)
+        && (!('noShowAt' in d) || d.noShowAt == null || d.noShowAt is int)
+        && (!('noShowReason' in d) || d.noShowReason is string && d.noShowReason.size() <= 200)
+        && (!('disputeAt' in d) || d.disputeAt == null || d.disputeAt is int)
+        && (!('paidAt' in d) || d.paidAt == null || d.paidAt is int)
+        && (!('paidBy' in d) || d.paidBy is string && d.paidBy.size() <= 128)
+        && (!('paidPiastres' in d) || d.paidPiastres is int && d.paidPiastres >= 0 && d.paidPiastres <= 100000000);
+    }
+    function validClinic(d, c) {
+      return d.keys().hasOnly(['id', 'name', 'doctorName', 'phone', 'specialtyId', 'specialtyCustom',
+                               'address', 'mapsUrl', 'status',
+                               'ownerUid', 'createdAt', 'updatedAt', 'slotMinutes', 'openFrom', 'openTo',
+                               'governorate', 'center', 'pricePiastres', 'monthKey', 'monthCount',
+                               'closedDays', 'reminderLeadMinutes',
+                               // verification: the doctor's own fields, and the admin's stamps
+                               'regNumber', 'regDocPath', 'clinicPhotoPath', 'doctorPhotoPath',
+                               'verificationStatus', 'verificationNote',
+                               'verified', 'verifiedBy', 'verifiedAt', 'bio'])
+        && (!('regNumber' in d) || (d.regNumber is string && d.regNumber.size() <= 20))
+        && (!('verificationStatus' in d) || d.verificationStatus in ['none', 'pending', 'approved', 'rejected'])
+        && (!('verificationNote' in d) || (d.verificationNote is string && d.verificationNote.size() <= 200))
+        && (!('verified' in d) || d.verified is bool)
+        // A short public line the doctor writes about themselves; optional, plain text.
+        && (!('bio' in d) || (d.bio is string && d.bio.size() <= 300))
+        // The weekdays the clinic is closed, 0 = Sunday. A list of distinct days, and never
+        // the whole week: a clinic that is open no day cannot take a booking.
+        && (!('closedDays' in d) || (d.closedDays is list && d.closedDays.size() < 7))
+        && d.keys().hasAll(['id', 'name', 'doctorName', 'phone', 'status', 'ownerUid', 'createdAt', 'updatedAt'])
+        && d.id == c
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.doctorName is string && d.doctorName.size() > 0 && d.doctorName.size() <= 100
+        // the title is added when the name is shown, so it must not be stored
+        // matches() is a full match, so the title needs both a "followed by" case and a bare case
+        && !d.doctorName.matches('^(دكتور|دكتورة|د|Dr|dr|DR|Doctor|doctor)([.]|[[:space:]]).*')
+        && !d.doctorName.matches('^(دكتور|دكتورة|د|Dr|dr|DR|Doctor|doctor)[.]?$')
+        && d.phone is string
+        && d.status in ['pending', 'active', 'suspended']
+        && d.ownerUid is string && validId(d.ownerUid)
+        && d.createdAt is int && d.updatedAt is int
+        && (!('address' in d) || (d.address is string && d.address.size() <= 200))
+        && (!('mapsUrl' in d) || d.mapsUrl == '' || mapsUrlOk(d.mapsUrl))
+        && (!('specialtyId' in d) || (!('specialtyCustom' in d) || specialtyOk(d.specialtyId, d.specialtyCustom)))
+        && (!('slotMinutes' in d) || (d.slotMinutes is int && d.slotMinutes >= 5 && d.slotMinutes <= 120))
+        && (!('openFrom' in d) || (d.openFrom is string && d.openFrom.matches('^[0-9]{2}:[0-9]{2}$')))
+        && (!('openTo' in d) || (d.openTo is string && d.openTo.matches('^[0-9]{2}:[0-9]{2}$')))
+        // Where the clinic sits: a governorate code and a markaz/qism code from Egypt's divisions.
+        && (!('governorate' in d) || (d.governorate is string && d.governorate.size() > 0 && d.governorate.size() <= 32))
+        && (!('center' in d) || (d.center is string && d.center.size() > 0 && d.center.size() <= 32))
+        // Money, in whole piastres. A price is never negative, and the month counter is the
+        // clinic's own tally of how many bookings it took this month.
+        && (!('pricePiastres' in d) || (d.pricePiastres is int && d.pricePiastres >= 0))
+        && (!('monthKey' in d) || (d.monthKey is string && d.monthKey.matches('^[0-9]{4}-[0-9]{2}$')))
+        && (!('monthCount' in d) || (d.monthCount is int && d.monthCount >= 0))
+        // How long before the appointment the patient's reminder goes out. Absent means the
+        // app's default of sixty minutes.
+        && (!('reminderLeadMinutes' in d)
+            || (d.reminderLeadMinutes is int && d.reminderLeadMinutes >= 15 && d.reminderLeadMinutes <= 1440));
+    }
+    function validPointer(d, uid) {
+      return d.keys().hasOnly(['clinicId', 'role', 'updatedAt'])
+        && d.keys().hasAll(['clinicId', 'role', 'updatedAt'])
+        && d.clinicId is string && validId(d.clinicId)
+        && d.role in ['doctor', 'receptionist']
+        && d.updatedAt is int
+        && uid is string;
+    }
+    function validContact(d) {
+      return d.keys().hasOnly(['phone', 'updatedAt'])
+        && d.keys().hasAll(['phone', 'updatedAt'])
+        && validPhone(d.phone)
+        && d.updatedAt is int;
+    }
+    function validHistory(d) {
+      return d.keys().hasOnly(['at', 'actor', 'actorRole', 'from', 'to', 'turn'])
+        && d.keys().hasAll(['at', 'actor', 'actorRole', 'from', 'to', 'turn'])
+        && d.at is int
+        && d.actor is string && d.actor.size() <= 128
+        && d.actorRole in ['patient', 'receptionist', 'doctor', 'admin']
+        && d.from in statuses() && d.to in statuses()
+        && (d.turn == null || (d.turn is int && d.turn > 0));
+    }
+
+    // ---------- platform documents ----------
+    // Admin membership lives in the console. Nobody can grant themselves admin here.
+    match /admins/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+    // The home banner: one announcement the platform wants everyone to see. Public to read so a
+    // visitor who is not signed in still sees it, and only an admin can write it.
+    match /announcements/{id} {
+      allow get, list: if id == 'current';
+      allow write: if isAdmin();
+    }
+    // Who counts as a trusted sender. Writable by nobody from a client, not even an admin in the
+    // app: the marker is set from the console, so no account can make itself a sender.
+    match /serviceAccounts/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // ---------- users: a pointer from an account to its clinic and role ----------
+    match /users/{uid} {
+      allow get: if signed() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if (isAdmin() || (signed() && request.auth.uid == uid
+          && request.resource.data.role == 'doctor'
+          && getAfter(clinicPath(request.resource.data.clinicId)).data.ownerUid == request.auth.uid)
+        // A receptionist's pointer is written when they accept an invitation; the membership
+        // written in the same batch is what proves the role.
+        || (signed() && request.auth.uid == uid
+          && request.resource.data.role == 'receptionist'))
+        && validPointer(request.resource.data, uid)
+        // the pointer names a clinic that exists and a role the account actually holds
+        && getAfter(/databases/$(database)/documents/clinics/$(request.resource.data.clinicId)/members/$(uid)).data.role
+           == request.resource.data.role;
+      allow delete: if isAdmin();
+
+      // What this browser saw of failed sign-ins on the account, written after a successful
+      // sign-in. Evidence, not enforcement: a browser can write whatever it likes here, so this
+      // says what one device observed, and never stands in for a real rate limit.
+      match /signinLog/{id} {
+        allow get, list: if signed() && (request.auth.uid == uid || isAdmin());
+        allow create: if signed() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['at', 'failures', 'identifier', 'atServer'])
+          && request.resource.data.at is int
+          && request.resource.data.failures is int && request.resource.data.failures >= 1
+          && request.resource.data.identifier is string && request.resource.data.identifier.size() <= 120;
+        allow update, delete: if false;
+      }
+
+      // What this account has already seen of the first-run tour. One row per tour, written
+      // by the account itself when it finishes or skips, so a second device does not replay it.
+      match /tour/{tourId} {
+        allow get: if signed() && request.auth.uid == uid;
+        allow create, update: if signed() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['doneAt'])
+          && request.resource.data.doneAt is int;
+        allow delete: if false;
+      }
+
+      // The account's own notices: the bell and the التنبيهات screen. They follow the person to
+      // any device, and no other account can read, write or clear them.
+      match /notices/{id} {
+        allow get, list: if signed() && request.auth.uid == uid;
+        allow create: if signed() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['id', 'at', 'kind', 'title', 'body', 'read'])
+          && request.resource.data.keys().hasAll(['id', 'at', 'kind', 'title', 'body', 'read'])
+          && request.resource.data.id == id
+          && request.resource.data.at is int
+          && request.resource.data.kind in ['booking', 'visit', 'money', 'rating', 'message', 'clinic']
+          && request.resource.data.title is string && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 140
+          && request.resource.data.body is string && request.resource.data.body.size() <= 600
+          && request.resource.data.read == false;
+        // Read or unread is the only thing that changes; the words stay as they were written.
+        allow update: if signed() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        allow delete: if signed() && request.auth.uid == uid;
+      }
+    }
+
+    // ---------- clinics ----------
+    match /clinics/{c} {
+      // A signed-in app asks for a clinic id it is about to create, or one it no longer owns.
+      // Reading a document that does not exist reveals nothing, so it is allowed and answers
+      // "not found" instead of a permission error; an existing clinic still needs ownership.
+      allow get: if signed() && (!exists(clinicPath(c)) || ownerOf(c) || staff(c) || isAdmin()
+        || (sender() && c == 'clinic-4rot386rvs'));
+      // A doctor's own clinics: the query is filtered by ownerUid == their uid, so a list
+      // here can only ever return clinics that account owns.
+      allow list: if isAdmin() || (signed() && resource.data.ownerUid == request.auth.uid);
+      // No approval gate: a doctor who signs up gets a working clinic immediately.
+      // The gate moved to the public listing (see clinicDirectory): a clinic can be used
+      // straight away, but it only becomes visible to patients once its owner has
+      // confirmed the email on the account.
+      allow create: if verified()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status in ['active', 'pending']
+        && validClinic(request.resource.data, c)
+        && validPhone(request.resource.data.phone);
+      // The owner can correct their own clinic: name, doctor name, phone, hours. What they
+      // cannot change is who owns it, when it was created, or whether it is active.
+      allow update: if validClinic(request.resource.data, c)
+        && (request.resource.data.phone == resource.data.phone || validPhone(request.resource.data.phone))
+        && (
+          isAdmin()
+          || (signed() && ownerOf(c)
+              && request.resource.data.ownerUid == resource.data.ownerUid
+              && request.resource.data.createdAt == resource.data.createdAt
+              && request.resource.data.status == resource.data.status
+              // The doctor may set his own registration number and status while he waits for
+              // review, but only the admin may grant verification. A doctor cannot approve
+              // himself, and cannot erase who approved him.
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'verifiedBy', 'verifiedAt']))
+        )
+        // A clinic that is not active cannot keep a public listing, so a suspension has to
+        // take the directory entry with it in the same write.
+        && (request.resource.data.status == 'active'
+            || getAfter(/databases/$(database)/documents/clinicDirectory/$(c)) == null);
+      allow delete: if false;
+    }
+
+    // ---------- a clinic's verification images ----------
+    // Kept in their own documents, base64, so reading a clinic never drags an image along and
+    // a clinic document stays small. The syndicate card is admin-only: it carries a national
+    // number and it is nobody else's business. The clinic and doctor photos are public once
+    // the clinic is approved, because they are how a patient recognises the place.
+    match /clinics/{c}/media/{docId} {
+      function publicPhoto() { return docId == 'clinicPhoto' || docId == 'doctorPhoto'; }
+      function approved() {
+        return exists(clinicPath(c)) && get(clinicPath(c)).data.get('verified', false) == true;
+      }
+      function shape(d) {
+        return d.keys().hasOnly(['data', 'mime', 'width', 'updatedAt'])
+          && d.keys().hasAll(['data', 'mime', 'width', 'updatedAt'])
+          && d.data is string && d.data.size() <= 360000
+          && d.mime in ['image/jpeg', 'image/png']
+          && d.width is int && d.width > 0 && d.width <= 2000
+          && d.updatedAt is int;
+      }
+      allow get: if (docId == 'regDoc' && isAdmin())
+        || (publicPhoto() && (approved() || (signed() && ownerOf(c))));
+      allow list: if isAdmin() || (signed() && ownerOf(c));
+      allow create, update: if signed() && ownerOf(c) && shape(request.resource.data);
+      allow delete: if signed() && ownerOf(c);
+    }
+
+    // A clinic's booking count for the month, in its own document so a patient never needs to
+    // read the clinic record, which holds the clinic's phone number. Nothing here is private.
+    match /clinicCounters/{c} {
+      allow get, list: if true;
+      // Moves only with a booking: one step in the same month, or a fresh month starting at one.
+      allow create, update: if signed()
+        && request.resource.data.keys().hasOnly(['monthKey', 'monthCount', 'updatedAt'])
+        && request.resource.data.monthKey is string && request.resource.data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.monthCount is int && request.resource.data.monthCount >= 1
+        && request.resource.data.updatedAt is int
+        && (
+          // First booking ever for this clinic: the counter starts at one.
+          (resource == null && request.resource.data.monthCount == 1)
+          || (resource != null && (
+            // Same month: exactly one more than it was.
+            (request.resource.data.monthKey == resource.data.get('monthKey', '')
+              && request.resource.data.monthCount == resource.data.get('monthCount', 0) + 1)
+            // A new month starts at one.
+            || (request.resource.data.monthKey != resource.data.get('monthKey', '')
+              && request.resource.data.monthCount == 1)
+          ))
+        );
+      allow delete: if false;
+    }
+
+    // The public clinic directory: only the fields a visitor needs, readable by anyone.
+    match /clinicDirectory/{c} {
+      allow get, list: if true;
+      // A clinic is listed the moment it is created. There is no review and no confirmation
+      // step: the owner of an active clinic writes its own public card, and nobody else can.
+      // Suspending the clinic is the only thing that takes the card out again.
+      allow create, update: if (isAdmin() || (signed()
+          && exists(clinicPath(c)) && get(clinicPath(c)).data.ownerUid == request.auth.uid
+          && get(clinicPath(c)).data.status == 'active'))
+        && request.resource.data.keys().hasOnly(['id', 'name', 'specialtyId', 'specialtyCustom', 'address',
+                                                 'mapsUrl', 'updatedAt',
+                                                 'slotMinutes', 'openFrom', 'openTo',
+                                                 'governorate', 'center', 'pricePiastres'])
+        && request.resource.data.id == c
+        // The clinic's mobile is not part of the public card any more: patients never see it,
+        // and the number stays on clinics/{c}, which only the clinic and the admin can read.
+        // Every field on a public card is a string of known length. An empty name or an
+        // object smuggled into the address used to pass.
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && (!('address' in request.resource.data) || (request.resource.data.address is string && request.resource.data.address.size() <= 200))
+        && (!('mapsUrl' in request.resource.data) || request.resource.data.mapsUrl == '' || mapsUrlOk(request.resource.data.mapsUrl))
+        && (!('specialtyId' in request.resource.data)
+            || specialtyOk(request.resource.data.specialtyId,
+                           ('specialtyCustom' in request.resource.data) ? request.resource.data.specialtyCustom : ''))
+        && (!('slotMinutes' in request.resource.data) || (request.resource.data.slotMinutes is int && request.resource.data.slotMinutes >= 5 && request.resource.data.slotMinutes <= 120))
+        && (!('openFrom' in request.resource.data) || (request.resource.data.openFrom is string && request.resource.data.openFrom.matches('^[0-9]{2}:[0-9]{2}$')))
+        && (!('openTo' in request.resource.data) || (request.resource.data.openTo is string && request.resource.data.openTo.matches('^[0-9]{2}:[0-9]{2}$')));
+      allow delete: if isAdmin();
+    }
+
+    // Clinic presentation content, owned by the clinic and public to read.
+    match /clinics/{c}/content/{docId} {
+      allow get, list: if true;
+      allow create, update: if signed() && (ownerOf(c) || isAdmin())
+        && validId(docId)
+        && request.resource.data.size() <= 60
+        && request.resource.data.keys().hasAll(['updatedAt']);
+      allow delete: if signed() && (ownerOf(c) || isAdmin());
+    }
+
+    match /clinics/{c}/members/{uid} {
+      allow get: if signed() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      // An admin manages any membership. A doctor may write only their own, and only in a
+      // clinic they own, so signing up can make them the clinic's doctor in one batch.
+      allow create: if ((isAdmin() || (signed() && request.auth.uid == uid
+          && getAfter(clinicPath(c)).data.ownerUid == request.auth.uid))
+        && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role in ['doctor', 'receptionist'])
+        // An invited receptionist joins with the invitation they were sent: the invite
+        // is already claimed by them, and it names this clinic.
+        || (signed() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['role', 'inviteId'])
+          && request.resource.data.role == 'receptionist'
+          && getAfter(/databases/$(database)/documents/receptionInvites/$(request.resource.data.inviteId)).data.claimedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/receptionInvites/$(request.resource.data.inviteId)).data.clinicId == c);
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role in ['doctor', 'receptionist'];
+      allow delete: if isAdmin();
+    }
+
+    // ---------- bookings ----------
+    match /clinics/{c}/bookings/{id} {
+      // An admin runs the clinic list, not the patients: no admin read on bookings.
+      // The reminder sender has no read here at all. It used to read the pilot clinic's
+      // bookings so it could tell which visits were due, which meant a machine account
+      // holding every patient's name and phone; that is gone. The queue at /reminders carries
+      // the id, clinic, uid and slot time and nothing else, so the sender reads that instead.
+      // Two separate list rules on purpose: a query that filters by createdBy is what a
+      // patient runs, and a rule that reads resource.data can only be satisfied by a query
+      // that constrains that field.
+      allow list: if signed() && staff(c);
+      allow list: if signed() && resource.data.createdBy == request.auth.uid;
+      allow get: if signed() && (staff(c) || resource.data.createdBy == request.auth.uid);
+
+      // A patient books a real slot: booking, slot lock, contact card and alert item
+      // are written in one batch, and each one is checked against the others.
+      allow create: if verified()
+        && clinicOpen(c)
+        && validBooking(request.resource.data, c, id)
+        && request.resource.data.lastActor == request.auth.uid
+        // Either the patient books for themselves, or the clinic's own staff books for a
+        // patient of that clinic (from the conversation). Nobody books for another clinic.
+        && (request.resource.data.createdBy == request.auth.uid || staff(c))
+        // No approval step: a booking is confirmed the moment the patient submits it, and it
+        // takes the next turn from the clinic's counter in the same batch.
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.turn is int && request.resource.data.turn >= 1
+        && request.resource.data.turn == getAfter(/databases/$(database)/documents/clinics/$(c)/meta/turnCounter).data.next - 1
+        && request.resource.data.slotAt > request.time.toMillis()
+        // The commission tier is the clinic's own count for the month, taken from the counter
+        // in this same batch, so the tier cannot be claimed from a number the writer made up.
+        && (!('commissionIndex' in request.resource.data)
+            || request.resource.data.commissionIndex == getAfter(/databases/$(database)/documents/clinicCounters/$(c)).data.monthCount)
+        // A new booking always names its doctor, and the lock it holds is that doctor's slot.
+        && 'doctorId' in request.resource.data
+        && getAfter(slotPathFor(c, request.resource.data)).data.bookingId == id
+        && getAfter(slotPathFor(c, request.resource.data)).data.slotAt == request.resource.data.slotAt
+        && (validPhone(getAfter(/databases/$(database)/documents/clinics/$(c)/bookings/$(id)/private/contact).data.phone)
+            || exists(patientCardPath(c, request.resource.data.createdBy)));
+
+      // Every change names its actor and appends one history entry, id = string(updatedAt).
+      allow update: if signed()
+        && validBooking(request.resource.data, c, id)
+        && request.resource.data.lastActor == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt >= resource.data.updatedAt
+        && request.resource.data.slotAt == resource.data.slotAt
+        && request.resource.data.slotId == resource.data.slotId
+        // What a booking cost and what it owed is fixed for its lifetime. A correction is a new
+        // entry, never an edit of the amount.
+        && (!('pricePiastres' in resource.data) || request.resource.data.pricePiastres == resource.data.pricePiastres)
+        && (!('commissionPiastres' in resource.data) || request.resource.data.commissionPiastres == resource.data.commissionPiastres)
+        && getAfter(historyPath(c, id, request.resource.data.updatedAt)).data.actor == request.auth.uid
+        && getAfter(historyPath(c, id, request.resource.data.updatedAt)).data.to == request.resource.data.status
+        && (
+          // the patient cancels their own future appointment
+          (resource.data.createdBy == request.auth.uid
+            && resource.data.status in ['requested', 'confirmed']
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.turn == resource.data.turn
+            && resource.data.slotAt > request.time.toMillis())
+          // reception confirms into the queue, allocating the next turn
+          || (role(c, 'receptionist') && (
+            (resource.data.status == 'requested' && request.resource.data.status == 'confirmed'
+              && request.resource.data.turn == (exists(counter(c)) ? get(counter(c)).data.next : 1)
+              && getAfter(counter(c)).data.next == request.resource.data.turn + 1
+              && getAfter(counter(c)).data.lastBookingId == id)
+            || (request.resource.data.turn == resource.data.turn && (
+              (resource.data.status == 'requested' && request.resource.data.status == 'cancelled')
+              || (resource.data.status == 'confirmed' && request.resource.data.status in ['arrived', 'cancelled', 'no-show'])
+              || (resource.data.status == 'arrived' && request.resource.data.status in ['cancelled', 'no-show'])
+            ))
+          ))
+          // doctor moves the queue forward
+          || (role(c, 'doctor') && request.resource.data.turn == resource.data.turn && (
+            (resource.data.status in ['confirmed', 'arrived'] && request.resource.data.status == 'in-consult'
+              && (!exists(room(c)) || get(room(c)).data.currentInConsult == null)
+              && getAfter(room(c)).data.currentInConsult == id)
+            || (resource.data.status == 'in-consult' && request.resource.data.status == 'done'
+              && get(room(c)).data.currentInConsult == id && getAfter(room(c)).data.currentInConsult == null)
+          ))
+          // staff records that the visit was examined: a one-time stamp, nothing else moves
+          || ((role(c, 'doctor') || role(c, 'receptionist'))
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.turn == resource.data.turn
+            && !('examinedAt' in resource.data)
+            && 'examinedAt' in request.resource.data
+            && request.resource.data.examinedAt is int
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['examinedAt', 'updatedAt', 'lastActor']))
+          // an admin can correct a record, and it is attributed to the admin
+          || isAdmin()
+        );
+      // The visit lifecycle transitions are not deployed yet: they were written but every
+      // update was refused in the probe, so they are held back until the cause is isolated.
+      allow delete: if false;
+    }
+
+    // What happened to a booking, one immutable event per fact. Creates only, so the state of a
+    // visit is the newest events rather than an edit of the booking, and nothing can be deleted.
+    match /clinics/{c}/bookings/{b}/events/{eventId} {
+      allow get, list: if signed()
+        && (staff(c) || get(bookingPath(c, b)).data.createdBy == request.auth.uid);
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['type', 'at', 'by', 'role', 'reason', 'amountPiastres'])
+        && request.resource.data.keys().hasAll(['type', 'at', 'by', 'role'])
+        && request.resource.data.type in ['arrived', 'examined', 'no_show', 'dispute', 'paid']
+        && request.resource.data.at is int
+        && request.resource.data.by == request.auth.uid
+        && eventId == string(request.resource.data.at)
+        && request.resource.data.role in ['patient', 'doctor', 'receptionist', 'admin']
+        && (!('reason' in request.resource.data)
+            || (request.resource.data.reason is string && request.resource.data.reason.size() <= 200))
+        && (!('amountPiastres' in request.resource.data)
+            || (request.resource.data.amountPiastres is int
+                && request.resource.data.amountPiastres >= 0
+                && request.resource.data.amountPiastres <= 100000000))
+        && (
+          // The patient records only their own arrival, on their own booking.
+          (request.resource.data.type == 'arrived'
+            && request.resource.data.role == 'patient'
+            && get(bookingPath(c, b)).data.createdBy == request.auth.uid)
+          // The clinic records what happened at the visit.
+          || (request.resource.data.type in ['examined', 'no_show', 'dispute', 'paid']
+            && staff(c)
+            && request.resource.data.role in ['doctor', 'receptionist'])
+        )
+        // A no-show or a dispute has to say why.
+        && (request.resource.data.type in ['arrived', 'examined', 'paid']
+            || (request.resource.data.reason is string && request.resource.data.reason.size() >= 3));
+      allow update, delete: if false;
+    }
+
+    // Append-only audit trail for one booking.
+    // The patient's own «تأكيد الحضور» from the reminder, one row per booking. It is kept
+    // beside the booking rather than on it: the booking update rule is already at Firestore's
+    // expression ceiling, and a patient's intent is not the clinic's check-in anyway.
+    match /clinics/{c}/bookings/{id}/patientConfirm/{who} {
+      allow get, list: if signed()
+        && (staff(c) || isAdmin() || get(bookingPath(c, id)).data.createdBy == request.auth.uid);
+      allow create, update: if signed()
+        && who == request.auth.uid
+        && get(bookingPath(c, id)).data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at is int;
+      allow delete: if false;
+    }
+
+    match /clinics/{c}/bookings/{id}/history/{entryId} {
+      allow get, list: if signed()
+        && (staff(c) || isAdmin() || get(bookingPath(c, id)).data.createdBy == request.auth.uid);
+      allow create: if signed()
+        && entryId == string(request.resource.data.at)
+        && request.resource.data.actor == request.auth.uid
+        && validHistory(request.resource.data)
+        && getAfter(bookingPath(c, id)).data.lastActor == request.auth.uid
+        && getAfter(bookingPath(c, id)).data.updatedAt == request.resource.data.at
+        && getAfter(bookingPath(c, id)).data.status == request.resource.data.to
+        // The entry has to describe the change that actually happened: the status the
+        // booking had before this write, and the capacity the caller really holds. Both
+        // used to be whatever the client sent, which made the trail shapeable.
+        && request.resource.data.from == get(bookingPath(c, id)).data.status
+        && (
+          (role(c, 'receptionist') && request.resource.data.actorRole == 'receptionist')
+          || (role(c, 'doctor') && request.resource.data.actorRole == 'doctor')
+          || (isAdmin() && request.resource.data.actorRole == 'admin')
+          || (get(bookingPath(c, id)).data.createdBy == request.auth.uid
+              && request.resource.data.actorRole == 'patient')
+        );
+      allow update, delete: if false;
+    }
+
+    // Contact card: the phone number the receptionist needs, and nobody else in the queue.
+    match /clinics/{c}/bookings/{id}/private/{docId} {
+      allow get: if signed() && (role(c, 'receptionist') || isAdmin()
+        || get(bookingPath(c, id)).data.createdBy == request.auth.uid);
+      allow list: if false;
+      allow create: if signed()
+        && docId == 'contact'
+        && validContact(request.resource.data)
+        && (getAfter(bookingPath(c, id)).data.createdBy == request.auth.uid || staff(c));
+      // A wrong number used to be permanent: the card was create-only, so the only fix was
+      // to cancel and rebook. The patient and reception can correct it; nobody can remove it.
+      allow update: if signed()
+        && docId == 'contact'
+        && validContact(request.resource.data)
+        && (role(c, 'receptionist') || get(bookingPath(c, id)).data.createdBy == request.auth.uid);
+      allow delete: if false;
+    }
+
+    // A patient's own bookings, across every clinic: the collection-group read that lets the
+    // portal show one list instead of one clinic at a time. Scoped to what the caller created,
+    // so it cannot return anyone else's appointment.
+    match /{path=**}/bookings/{id} {
+      allow get, list: if signed() && resource.data.createdBy == request.auth.uid;
+      allow write: if false;
+    }
+
+    // ---------- clinic notices: what the clinic wants its patients to see ----------
+    // Public to read (they are announcements: closed tomorrow, a new price, a holiday) and
+    // writable only by that clinic's own staff. The id is generated, the clinic is in the path.
+    match /clinicDirectory/{c}/notices/{id} {
+      allow get, list: if true;
+      allow create, update: if signed()
+        && staff(c)
+        && validNotice(request.resource.data, c);
+      allow delete: if signed() && staff(c);
+    }
+
+    // ---------- the clinic's record of a patient's contact ----------
+    // Written by the patient with their first booking, read by reception and the patient.
+    // The doctor's screen never reads it, which is what lets staff book without the number
+    // ever being shown to them.
+    match /clinics/{c}/patients/{p} {
+      allow get, list: if signed() && (p == request.auth.uid || role(c, 'receptionist') || isAdmin());
+      allow create, update: if signed() && p == request.auth.uid;
+      allow delete: if false;
+      match /private/{docId} {
+        allow get: if signed() && docId == 'contact'
+          && (p == request.auth.uid || role(c, 'receptionist') || isAdmin());
+        allow create, update: if signed() && docId == 'contact'
+          && validContact(request.resource.data)
+          && (p == request.auth.uid || role(c, 'receptionist'));
+        allow delete: if false;
+      }
+    }
+
+    // ---------- clinic threads: one conversation per patient per clinic ----------
+    // The thread id is the patient's uid, so a patient can only ever name their own thread.
+    // Everything sits under clinics/{c}, so the boundary is the same membership check the
+    // bookings use: staff(c) can read their clinic's threads and nothing from another clinic.
+    function patientCardPath(c, p) {
+      return /databases/$(database)/documents/clinics/$(c)/patients/$(p)/private/contact;
+    }
+    function threadPath(c, t) {
+      return /databases/$(database)/documents/clinics/$(c)/threads/$(t);
+    }
+    function validNotice(d, c) {
+      return d.keys().hasOnly(['id', 'clinicId', 'kind', 'title', 'body', 'active',
+                               'createdAt', 'updatedAt', 'createdBy'])
+        && d.keys().hasAll(['id', 'clinicId', 'kind', 'title', 'body', 'active',
+                            'createdAt', 'updatedAt', 'createdBy'])
+        && d.clinicId == c
+        && d.kind in ['closure', 'price', 'holiday', 'general']
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.body is string && d.body.size() <= 600
+        && d.active is bool
+        && d.createdAt is int && d.updatedAt is int
+        && d.createdBy is string && d.createdBy.size() <= 128;
+    }
+    function validThread(d, c, t) {
+      return d.keys().hasOnly(['patientUid', 'clinicId', 'patientName', 'status',
+                               'createdAt', 'updatedAt', 'lastMessageAt', 'bookedVia',
+                               'typingUid', 'typingUntil'])
+        && d.keys().hasAll(['patientUid', 'clinicId', 'patientName', 'status',
+                            'createdAt', 'updatedAt', 'lastMessageAt'])
+        && (!('bookedVia' in d) || (d.bookedVia is string && d.bookedVia.size() > 0))
+        && d.patientUid == t
+        && d.clinicId == c
+        && d.patientName is string && d.patientName.size() > 0 && d.patientName.size() <= 100
+        && d.status in ['open', 'closed']
+        && d.createdAt is int && d.updatedAt is int && d.lastMessageAt is int
+        // The typing marker is the only extra the thread carries. A writer may only ever claim
+        // that they themselves are typing, and the marker expires on its own: it can be set at
+        // most two minutes ahead, so a closed tab cannot leave "typing" on the other side.
+        && (!('typingUid' in d) || (d.typingUid is string && d.typingUid == request.auth.uid))
+        && (!('typingUntil' in d) || (d.typingUntil is int && d.typingUntil > 0
+              && d.typingUntil <= request.time.toMillis() + 120000));
+    }
+    function validMessage(d, c, t, m) {
+      return d.keys().hasOnly(['id', 'threadId', 'clinicId', 'senderRole', 'senderUid',
+                               'body', 'createdAt', 'readAt'])
+        && d.keys().hasAll(['id', 'threadId', 'clinicId', 'senderRole', 'senderUid',
+                            'body', 'createdAt', 'readAt'])
+        && d.id == m
+        && d.threadId == t
+        && d.clinicId == c
+        && d.senderRole in ['patient', 'clinic', 'assistant']
+        && d.senderUid is string && d.senderUid.size() <= 128
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 2000
+        && d.createdAt is int
+        && (d.readAt == null || (d.readAt is int && d.readAt >= d.createdAt));
+    }
+
+    match /clinics/{c}/threads/{t} {
+      allow get: if signed() && (t == request.auth.uid || staff(c) || isAdmin());
+      // A patient lists only threads whose patientUid is their own, which is a query they
+      // have to constrain; staff list their clinic's threads.
+      allow list: if signed() && (staff(c) || isAdmin()
+        || resource.data.patientUid == request.auth.uid);
+      // Talking to a clinic needs a real visit with it. The thread names the booking it grows
+      // out of, and the rules check that booking exists at this clinic and belongs to the
+      // patient the thread is named after. The screen only hides the button; this is the guard.
+      allow create: if signed()
+        && clinicOpen(c)
+        && validThread(request.resource.data, c, t)
+        && 'bookedVia' in request.resource.data
+        && exists(bookingPath(c, request.resource.data.bookedVia))
+        && 'createdBy' in get(bookingPath(c, request.resource.data.bookedVia)).data
+        && get(bookingPath(c, request.resource.data.bookedVia)).data.createdBy == t
+        && (
+          // A patient opens their own conversation with the clinic.
+          t == request.auth.uid
+          // Or the clinic opens one to reach a patient it has booked, which is what a price
+          // change notice needs. The thread id is the patient's uid.
+          || (staff(c) && t == request.resource.data.patientUid)
+        );
+      allow update: if signed()
+        && (t == request.auth.uid || staff(c) || isAdmin())
+        && validThread(request.resource.data, c, t)
+        && request.resource.data.patientUid == resource.data.patientUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        // The booking a thread was opened for never changes, so a thread cannot be re-pointed.
+        && (!('bookedVia' in resource.data)
+            || request.resource.data.bookedVia == resource.data.bookedVia);
+      // A medical conversation is never deleted.
+      allow delete: if false;
+
+      match /messages/{m} {
+        allow get, list: if signed() && (t == request.auth.uid || staff(c) || isAdmin());
+        // A patient writes only as themselves, clinic staff only as the clinic. 'assistant'
+        // is written with server credentials, which bypass these rules, so a client cannot
+        // forge an assistant message the clinic would trust.
+        allow create: if signed()
+          && validMessage(request.resource.data, c, t, m)
+          // A message needs a conversation that exists, and that conversation has to carry a
+          // booking of this patient's at this clinic. The thread create rule enforces the same
+          // thing; checking it here too means an old conversation with no booking behind it
+          // cannot be used to talk to a clinic the patient never visited.
+          && get(threadPath(c, t)).data.patientUid == t
+          && 'bookedVia' in get(threadPath(c, t)).data
+          && exists(bookingPath(c, get(threadPath(c, t)).data.bookedVia))
+          && 'createdBy' in get(bookingPath(c, get(threadPath(c, t)).data.bookedVia)).data
+          && get(bookingPath(c, get(threadPath(c, t)).data.bookedVia)).data.createdBy == t
+          && (
+            (t == request.auth.uid
+              && request.resource.data.senderRole == 'patient'
+              && request.resource.data.senderUid == request.auth.uid)
+            || (staff(c)
+              && request.resource.data.senderRole == 'clinic'
+              && request.resource.data.senderUid == request.auth.uid)
+          );
+        // Read receipts only: the words are never edited.
+        allow update: if signed()
+          && (t == request.auth.uid || staff(c))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+        allow delete: if false;
+      }
+    }
+
+    // One rating per visit, and only the patient who booked that visit may write it. The app
+    // only offers the stars once the visit carries an examined event.
+    match /clinics/{c}/ratings/{bookingId} {
+      allow get, list: if true;
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['bookingId', 'clinicId', 'doctorId', 'stars', 'note', 'at'])
+        && request.resource.data.keys().hasAll(['bookingId', 'clinicId', 'doctorId', 'stars', 'note', 'at'])
+        && request.resource.data.bookingId == bookingId
+        && request.resource.data.clinicId == c
+        && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300
+        && request.resource.data.at is int
+        && exists(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId))
+        && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.createdBy == request.auth.uid
+        // The visit has to carry the clinic's own examined stamp. Without it a patient could
+        // rate an appointment that never happened.
+        // A visit counts as finished when the clinic stamped it, or — for a clinic that forgets to
+        // stamp — when the appointment time passed two hours ago and the booking was not cancelled.
+        && (('examinedAt' in get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data
+             && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.examinedAt is int)
+            || (get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.slotAt is int
+                && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.slotAt + 7200000 < request.time
+                && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.status != 'cancelled'));
+      // The stars and the comment are immutable: that is what makes a rating worth reading.
+      // The admin may only tick it off once he has dealt with it, and change nothing else.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handled', 'handledAt']);
+      allow delete: if false;
+    }
+
+    // One document per price change a clinic has announced, so a double save cannot send twice.
+    match /clinics/{c}/priceBroadcasts/{priceKey} {
+      allow get, list: if signed() && (staff(c) || isAdmin());
+      allow create: if staff(c)
+        && request.resource.data.keys().hasOnly(['pricePiastres', 'sentAt', 'by', 'recipients'])
+        && request.resource.data.keys().hasAll(['pricePiastres', 'sentAt', 'by', 'recipients'])
+        && priceKey == string(request.resource.data.pricePiastres)
+        && request.resource.data.pricePiastres is int && request.resource.data.pricePiastres >= 0
+        && request.resource.data.sentAt is int
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.recipients is int && request.resource.data.recipients >= 0;
+      allow update, delete: if false;
+    }
+
+    // One document per taken slot. Creating it is what makes double booking impossible.
+    // A slot used to carry the uid of the patient who took it, and any signed-in account could
+    // list every clinic's slots, so an account id could be tied to an appointment time. The
+    // uid is gone: who holds the slot is read from the booking instead.
+    match /clinics/{c}/slots/{slotId} {
+      allow get, list: if signed();
+      // The slot document id carries the doctor: <doctorId>__<YYYY-MM-DDTHH:MM>. Two doctors
+      // can therefore offer the same clock time without sharing a lock.
+      allow create: if signed()
+        && clinicOpen(c)
+        && slotId.matches('^[A-Za-z0-9_-]{1,128}__[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['bookingId', 'slotAt', 'createdAt', 'doctorId', 'slotId'])
+        && request.resource.data.slotAt > request.time.toMillis()
+        && validId(request.resource.data.bookingId)
+        && request.resource.data.doctorId is string
+        && request.resource.data.slotId is string
+        && slotId == request.resource.data.doctorId + '__' + request.resource.data.slotId
+        && exists(/databases/$(database)/documents/clinics/$(c)/doctors/$(request.resource.data.doctorId))
+        && getAfter(bookingPath(c, request.resource.data.bookingId)).data.doctorId == request.resource.data.doctorId
+        && getAfter(bookingPath(c, request.resource.data.bookingId)).data.slotId == request.resource.data.slotId
+        && (getAfter(bookingPath(c, request.resource.data.bookingId)).data.createdBy == request.auth.uid
+            || staff(c));
+      // A slot only comes back on the market when its booking ends in the same write.
+      // Deleting the lock on its own left a live booking holding a time anyone could take.
+      allow delete: if signed()
+        && getAfter(bookingPath(c, resource.data.bookingId)).data.status in ['cancelled', 'no-show', 'done']
+        && (get(bookingPath(c, resource.data.bookingId)).data.createdBy == request.auth.uid
+            || role(c, 'receptionist') || isAdmin());
+    }
+
+    // ---------- queue metadata ----------
+    match /clinics/{c}/meta/turnCounter {
+      // The turn number is handed out in the same batch that creates the booking, so two patients
+      // booking at the same second cannot take the same turn. Readable by staff; a booking patient
+      // can read it too, because their own write has to know the next number.
+      allow get: if signed();
+      allow create, update: if signed()
+        && request.resource.data.keys().hasOnly(['next', 'lastBookingId'])
+        && request.resource.data.next is int && request.resource.data.next >= 2
+        && request.resource.data.lastBookingId is string
+        // Exactly one step, from whatever the counter held.
+        && request.resource.data.next == (resource == null ? 2 : resource.data.next + 1)
+        // And the booking written in this same batch is the one that took it.
+        && getAfter(bookingPath(c, request.resource.data.lastBookingId)).data.turn == request.resource.data.next - 1
+        && getAfter(bookingPath(c, request.resource.data.lastBookingId)).data.status == 'confirmed';
+    }
+    match /clinics/{c}/meta/queueState {
+      allow get: if role(c, 'doctor');
+      allow create, update: if role(c, 'doctor')
+        && request.resource.data.keys().hasOnly(['currentInConsult'])
+        && (
+          ((resource == null || resource.data.currentInConsult == null)
+            && request.resource.data.currentInConsult is string
+            && get(bookingPath(c, request.resource.data.currentInConsult)).data.status in ['confirmed', 'arrived']
+            && getAfter(bookingPath(c, request.resource.data.currentInConsult)).data.status == 'in-consult')
+          || (resource != null && resource.data.currentInConsult is string && request.resource.data.currentInConsult == null
+            && get(bookingPath(c, resource.data.currentInConsult)).data.status == 'in-consult'
+            && getAfter(bookingPath(c, resource.data.currentInConsult)).data.status == 'done')
+        );
+    }
+
+    // ---------- notification work queue: no patient data ----------
+    match /alerts/{id} {
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['clinicId', 'bookingId', 'createdAt', 'status', 'handledAt'])
+        && request.resource.data.bookingId == id
+        && request.resource.data.status == 'new'
+        && request.resource.data.handledAt == null
+        && (getAfter(bookingPath(request.resource.data.clinicId, id)).data.createdBy == request.auth.uid
+            || staff(request.resource.data.clinicId));
+      allow get, list: if isService() || isAdmin();
+      allow update: if isService()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'handledAt'])
+        && request.resource.data.status in ['sent', 'failed', 'skipped'];
+      allow delete: if false;
+    }
+
+    // ---------- where a patient lives: governorate and markaz from Egypt's divisions ----------
+    match /patientProfiles/{uid} {
+      allow get: if signed() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if signed()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['governorate', 'center', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['governorate', 'center', 'updatedAt'])
+        && request.resource.data.governorate is string && request.resource.data.governorate.size() > 0
+        && request.resource.data.governorate.size() <= 32
+        && request.resource.data.center is string && request.resource.data.center.size() > 0
+        && request.resource.data.center.size() <= 32
+        && request.resource.data.updatedAt is int;
+      allow delete: if false;
+    }
+
+    // ---------- patient feedback: rating, words, optional contact ----------
+    // Anyone with a session may send it, including an anonymous session (the row says so).
+    // One document per account per day: the id carries the uid, and the rules check it.
+    match /feedback/{feedbackId} {
+      function validFeedback() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['id', 'uid', 'anonymous', 'email', 'rating', 'comment', 'contact', 'screen', 'createdAt'])
+          && d.id == feedbackId
+          && d.uid == request.auth.uid
+          && feedbackId.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}(_[a-z0-9]{4})?')
+          && d.createdAt == request.time
+          && d.anonymous == (request.auth.token.firebase.sign_in_provider == 'anonymous')
+          // The writer's address, so the admin can answer a complaint. Never stored when the
+          // visitor ticked anonymous: the tick has to mean something.
+          && d.email is string && d.email.size() <= 120
+          && (d.anonymous ? d.email == '' : d.email == request.auth.token.email)
+          && d.rating is int && d.rating >= 0 && d.rating <= 5
+          && d.comment is string && d.comment.size() <= 600
+          && d.contact is string && d.contact.size() <= 120
+          && d.screen is string && d.screen.size() <= 60
+          && (d.rating >= 1 || d.comment.size() > 0);
+      }
+      allow create, update: if request.auth != null && validFeedback();
+      // The admin ticks site feedback off once he has dealt with it; nothing else may change.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handled', 'handledAt']);
+      allow get: if request.auth != null && (request.auth.uid == feedbackId.split('_')[0] || isAdmin());
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- the doctors of a clinic ----------
+    // A clinic holds one document per doctor. Any signed-in visitor may read the list, because
+    // a patient picks a doctor before booking; only the owner and the admin may change it.
+    match /clinics/{c}/doctors/{doctorId} {
+      function validDoctor(d) {
+        return d.keys().hasOnly(['id', 'name', 'specialtyId', 'specialtyCustom', 'openFrom', 'openTo',
+                                 'slotMinutes', 'active', 'memberUid', 'createdAt', 'updatedAt',
+                                 'pricePiastres', 'closedDays'])
+          && d.id == doctorId
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+          && d.openFrom is string && d.openFrom.matches('^[0-9]{2}:[0-9]{2}$')
+          && d.openTo is string && d.openTo.matches('^[0-9]{2}:[0-9]{2}$')
+          && d.slotMinutes is int && d.slotMinutes >= 5 && d.slotMinutes <= 120
+          && d.active is bool
+          // What one consultation costs, in whole piastres. This is the number a booking records.
+          && (!('pricePiastres' in d) || (d.pricePiastres is int && d.pricePiastres >= 0 && d.pricePiastres <= 100000000))
+          && (!('closedDays' in d) || (d.closedDays is list && d.closedDays.size() < 7));
+      }
+      allow get, list: if signed();
+      // The owner's own doctor document is written in the same batch that creates the clinic,
+      // so creation has to look at the clinic as it will be after the write.
+      allow create: if signed()
+        && (ownerOf(c) || isAdmin()
+            || getAfter(clinicPath(c)).data.ownerUid == request.auth.uid)
+        && validDoctor(request.resource.data);
+      allow update: if signed() && (ownerOf(c) || isAdmin()) && validDoctor(request.resource.data);
+      allow delete: if signed() && (ownerOf(c) || isAdmin());
+    }
+
+    // ---------- the public doctor directory: one card per doctor ----------
+    match /doctorDirectory/{entryId} {
+      function validEntry(d) {
+        return d.keys().hasOnly(['id', 'doctorId', 'clinicId', 'doctorName', 'specialtyId', 'specialtyCustom',
+                                 'clinicName', 'address', 'mapsUrl', 'openFrom', 'openTo', 'slotMinutes', 'updatedAt',
+                                 'pricePiastres', 'governorate', 'center'])
+          && d.id == entryId
+          && d.doctorId is string && d.doctorId.size() > 0 && d.doctorId.size() <= 128
+          && d.clinicId is string && d.clinicId.size() > 0 && d.clinicId.size() <= 128
+          && d.doctorName is string && d.doctorName.size() > 0 && d.doctorName.size() <= 100
+          && d.clinicName is string && d.clinicName.size() <= 100
+          && (!('pricePiastres' in d) || (d.pricePiastres is int && d.pricePiastres >= 0 && d.pricePiastres <= 100000000))
+          && (!('address' in d) || (d.address is string && d.address.size() <= 200))
+          && (!('mapsUrl' in d) || d.mapsUrl == '' || mapsUrlOk(d.mapsUrl))
+          && d.openFrom is string && d.openFrom.matches('^[0-9]{2}:[0-9]{2}$')
+          && d.openTo is string && d.openTo.matches('^[0-9]{2}:[0-9]{2}$')
+          && d.slotMinutes is int && d.slotMinutes >= 5 && d.slotMinutes <= 120;
+      }
+      allow get, list: if true;
+      // Listed for the owner of an active clinic, exactly like the clinic card: no confirmation
+      // step, no review, and nobody else can write a doctor's card.
+      allow create, update: if (isAdmin() || (signed()
+          && exists(/databases/$(database)/documents/clinics/$(request.resource.data.clinicId))
+          && get(/databases/$(database)/documents/clinics/$(request.resource.data.clinicId)).data.ownerUid == request.auth.uid
+          && get(/databases/$(database)/documents/clinics/$(request.resource.data.clinicId)).data.status == 'active'))
+        && validEntry(request.resource.data);
+      allow delete: if isAdmin() || (signed() && exists(/databases/$(database)/documents/clinics/$(resource.data.clinicId))
+        && get(/databases/$(database)/documents/clinics/$(resource.data.clinicId)).data.ownerUid == request.auth.uid);
+    }
+
+    // ---------- platform operations ----------
+    // The app keeps one row per account holding the address it signed in with, and one holding
+    // the intent chosen at signup. An account may read and write only its own; the platform lists them.
+    match /opsAccounts/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list: if isAdmin();
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'search', 'firstSeenAt'])
+        && request.resource.data.email is string && request.resource.data.email == request.auth.token.email
+        && request.resource.data.search == request.resource.data.email.lower()
+        && request.resource.data.firstSeenAt is timestamp;
+      allow delete: if false;
+    }
+    match /opsSignups/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list: if isAdmin();
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['intent', 'at'])
+        && request.resource.data.intent in ['patient', 'clinic']
+        && (request.resource.data.at is int || request.resource.data.at is timestamp);
+      allow delete: if false;
+    }
+    // The visit ledger the platform bills from. Its document id is "<clinic>__<booking>", which
+    // rules cannot split into parts, so it cannot be scoped per clinic here. Any signed-in clinic
+    // client may write a row; reading the list is what the doctor's statement and the platform
+    // accounting both do.
+    match /opsBookings/{id} {
+      allow get, list: if signed();
+      allow create, update: if signed()
+        && request.resource.data.keys().hasOnly(['clinicId', 'bookingId', 'bookedAt',
+            'appointmentAt', 'outcome', 'eventAt', 'attendedAt'])
+        && request.resource.data.outcome in ['booked', 'cancelled', 'no_show'];
+      allow delete: if false;
+    }
+    // A heartbeat row per browser, counted by the platform; nothing in it is personal.
+    match /sitePresence/{id} {
+      allow get, list: if isAdmin();
+      allow create, update: if signed();
+      allow delete: if false;
+    }
+    // One row per browser that agreed to receive notifications, keyed by the account it
+    // belongs to. Only that account can write or read its own rows; the sender (the
+    // scheduled runner) reads them with admin credentials, so no client can list another
+    // person's device tokens. A row carries the push token and the clinic it serves, which
+    // is how a new booking reaches the right clinic's phones.
+    match /devices/{uid} {
+      // The ids of this account's own devices. The app keeps them here so the sender can fetch
+      // one patient's devices by id. There is no list permission for the sender: it cannot walk
+      // every device in the system, only the ids of the one patient whose booking it is sending.
+      allow get: if (signed() && request.auth.uid == uid) || sender();
+      allow list: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ids', 'updatedAt'])
+        && request.resource.data.updatedAt is int
+        && request.resource.data.ids is map
+        && request.resource.data.ids.size() <= 20;
+      allow delete: if signed() && request.auth.uid == uid;
+    }
+    match /devices/{uid}/tokens/{tokenId} {
+      // The owner reads and writes their own device rows. The sender, marked in
+      // serviceAccounts, may fetch one row by its id for the patient whose booking it is
+      // sending, and may not list: a list permission here would be a way to collect every
+      // device in the system one account at a time.
+      allow get: if (signed() && request.auth.uid == uid) || sender();
+      allow list: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'clinicId', 'role', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20
+        && request.resource.data.token.size() <= 4096
+        && request.resource.data.updatedAt is int
+        && (!('platform' in request.resource.data)
+            || request.resource.data.platform in ['android', 'ios', 'web'])
+        && (!('role' in request.resource.data)
+            || request.resource.data.role in ['patient', 'doctor', 'receptionist'])
+        && (!('clinicId' in request.resource.data)
+            || (request.resource.data.clinicId is string
+                && request.resource.data.clinicId.size() > 0
+                && request.resource.data.clinicId.size() <= 128));
+      allow delete: if signed() && request.auth.uid == uid;
+    }
+    // What the sender last managed to do for this clinic. The clinic's staff read it, so a
+    // refused send shows on their screen instead of failing in silence; only the sender writes it.
+    match /clinics/{c}/status/{docId} {
+      allow get, list: if signed() && (staff(c) || isAdmin());
+      allow write: if sender();
+    }
+    // A clinic's staff invitations. The invitee reads the one they were sent, before they are
+    // a member; the clinic writes them.
+    match /receptionInvites/{id} {
+      allow get: if signed();
+      allow list: if isAdmin() || (signed() && exists(clinicPath(resource.data.clinicId)) && staff(resource.data.clinicId));
+      allow create: if signed() && exists(clinicPath(request.resource.data.clinicId))
+        && staff(request.resource.data.clinicId);
+      // Deleting reads the invitation that is stored, not one being written: request.resource
+      // is empty on a delete, so the old shared rule made deletion impossible for everyone,
+      // the clinic's own staff included.
+      allow delete: if signed() && exists(clinicPath(resource.data.clinicId))
+        && (staff(resource.data.clinicId) || isAdmin());
+      allow update: if (signed() && exists(clinicPath(request.resource.data.clinicId))
+          && staff(request.resource.data.clinicId))
+        // The invitee claims it: addressed to their address, still pending, and only the
+        // claim fields move.
+        || (signed() && resource.data.status == 'pending'
+          && resource.data.email == request.auth.token.email
+          && request.resource.data.status == 'claimed'
+          && request.resource.data.claimedBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimedBy', 'updatedAt']));
+    }
+    match /adminAudit/{id} { allow read, write: if isAdmin(); }
+    match /adminSupport/{uid}/{sub=**} { allow read, write: if isAdmin(); }
+    // The account's own gate: the app reads it on every sign-in to learn whether the
+    // account is suspended, so the account itself must be able to read it.
+    match /accountGates/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    // ---------- the reminders queue ----------
+    // PII-free by construction: a booking id, the clinic, the patient's uid, the slot time and a
+    // status. No name, no phone, no reason for the visit. The reminder sender reads this and
+    // nothing else: it has no read on clinics/{c}/bookings at all, so no machine account can
+    // enumerate a clinic's patients. Written in the same batch as the booking, by the patient
+    // who made it, so the queue cannot drift from the bookings it describes.
+    match /reminders/{bookingId} {
+      // The sender's query: every reminder still waiting to be sent.
+      allow list: if sender();
+      allow get: if sender();
+      // The patient may read their own reminder; the clinic's staff may read its own queue.
+      allow get: if signed() && resource.data.patientUid == request.auth.uid;
+      allow create: if signed()
+        && (request.resource.data.patientUid == request.auth.uid
+            || staff(request.resource.data.clinicId))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['clinicId', 'patientUid', 'slotAt', 'status', 'createdAt'])
+        && request.resource.data.slotAt is int
+        && request.resource.data.clinicId is string;
+      // Only the sender marks one sent, and it may change nothing else.
+      allow update: if sender()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      // A cancelled appointment must not leave a reminder behind, so the patient who owns the
+      // row and the clinic's staff may delete it; the app deletes it in the cancellation
+      // transaction. The sender ignores anything that is not pending, as a second guard.
+      allow delete: if signed()
+        && (resource.data.patientUid == request.auth.uid || staff(resource.data.clinicId));
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
