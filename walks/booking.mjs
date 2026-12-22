@@ -135,6 +135,8 @@ await wait(4000);
 const afterText = await text(pat);
 await shot(pat, OUT, 'booking-done');
 check('patient', 'confirming the booking shows a confirmation with a turn number', /تم حجز الموعد/.test(toast) && /رقم دورك/.test(toast), JSON.stringify({ clicked: confirmed, toast }));
+const confirmLine = await pat.evaluate(() => { var h = [...document.querySelectorAll('h2')].find(function (x) { return (x.textContent || '').trim() === 'تم حجز الموعد'; }); return h && h.nextElementSibling ? h.nextElementSibling.textContent.trim() : ''; });
+check('patient', 'the confirmation line shows the time in Arabic-Indic digits', /[٠-٩]{1,2}:[٠-٩]{2}/.test(confirmLine) && !/[0-9]/.test(confirmLine), JSON.stringify({ confirmLine }));
 check('patient', 'review fields exist', filledName || filledPhone, JSON.stringify({ filledName, filledPhone, inputs: reviewInputs.slice(0, 6) }));
 
 // ---- the booking shows in the patient's own list
