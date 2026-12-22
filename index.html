@@ -969,6 +969,23 @@ async function build(){
   catch(e){regState.textContent=`تعذّر الحفظ. حاول مرة أخرى.`}
   try{window.dispatchEvent(new Event(`aya:verification-updated`))}catch(e){}
   save.disabled=!1;state(id,fs)};
+ var degWrap=el(`div`,{class:`clinic-profile-field`});
+ degWrap.appendChild(el(`span`,{},`الدرجة العلمية`));
+ var degHint=el(`span`,{class:`clinic-profile-readonly`},`تكتبها بنفسك، مثل: أخصائي باطنة. اختيارية.`);degHint.style.fontSize=`.78rem`;degWrap.appendChild(degHint);
+ var deg=el(`input`,{id:`aya-degree`,maxlength:`40`,autocomplete:`off`});deg.style.padding=`8px`;degWrap.appendChild(deg);
+ var degSave=el(`button`,{class:`portal-button`,type:`button`,id:`aya-degree-save`},`حفظ الدرجة`);degSave.style.marginTop=`6px`;degWrap.appendChild(degSave);
+ var degState=el(`p`,{class:`clinic-profile-readonly`,role:`status`,id:`aya-degree-state`},``);degWrap.appendChild(degState);
+ try{Rw(P(V,`clinics/${id}`)).then(function(dd){if(dd.exists()&&!deg.value&&document.activeElement!==deg)deg.value=String(dd.data().doctorDegree||``)}).catch(function(){})}catch(e){}
+ degSave.onclick=async function(){
+  var v=String(deg.value||``).trim().slice(0,40);degSave.disabled=!0;degState.textContent=`جارٍ الحفظ…`;
+  try{
+   await Hw(P(V,`clinics/${id}`),{doctorDegree:v,updatedAt:Date.now()},{merge:!0});
+   try{await Hw(P(V,`clinicDirectory/${id}`),{doctorDegree:v},{merge:!0})}catch(e){}
+   degState.textContent=v?`حُفظت الدرجة.`:`حُذفت الدرجة.`;
+   try{window.dispatchEvent(new Event(`aya:verification-updated`))}catch(e){}
+  }catch(e){degState.textContent=`تعذّر الحفظ. حاول مرة أخرى.`}
+  degSave.disabled=!1};
+ fs.appendChild(degWrap);
  var bioWrap=el(`div`,{class:`clinic-profile-field`});
  bioWrap.appendChild(el(`span`,{},`لمحة عنك`));
  var bioHint=el(`span`,{class:`clinic-profile-readonly`},`سطر أو سطران يظهران للمرضى في صفحتك. اختيارية.`);
@@ -1066,7 +1083,29 @@ async function ratingsPanel(){
  if(!window.__ayaRatingsTimer)window.__ayaRatingsTimer=setTimeout(function(){window.__ayaRatingsTimer=null;ratingsPanel()},5000);
 }
 var ayaBioKey=``;
-var ayaBioText=``,ayaBioFor=``;
+var ayaBioText=``,ayaBioFor=``,ayaDegreeText=``;
+function cardRating(){
+ var els=document.querySelectorAll(`[id^="stars-"]`);
+ for(var i=0;i<els.length;i++){
+  var el=els[i],t=String(el.textContent||``).trim();
+  if(t===`لا يوجد تقييم بعد`)el.textContent=`جديد`;
+ }
+}
+function placeDegree(){
+ var top=document.querySelector(`.aya-profile-top`);
+ if(!top)return;
+ var host=top.querySelector(`h1`);
+ var block=host?host.parentElement:null;
+ var old=top.querySelector(`.aya-doctor-degree`);
+ if(!ayaDegreeText){if(old&&old.parentNode)old.parentNode.removeChild(old);return}
+ if(!block)return;
+ if(old&&old.getAttribute(`data-deg`)===ayaDegreeText)return;
+ if(old&&old.parentNode)old.parentNode.removeChild(old);
+ var sp=document.createElement(`span`);sp.className=`aya-doctor-degree`;sp.setAttribute(`data-deg`,ayaDegreeText);
+ sp.textContent=`· `+ayaDegreeText;
+ sp.style.cssText=`display:inline-block;margin:6px 0 0;font-size:.82rem;color:#dff0e6;background:rgba(255,255,255,.12);padding:3px 10px;border-radius:999px`;
+ block.appendChild(sp);
+}
 function placeBio(){
  var hero=document.querySelector(`.aya-profile-top`);
  var sec=document.getElementById(`aya-bio-card`);
@@ -1087,7 +1126,7 @@ function placeBio(){
 async function bioPanel(){
  var m=(location.hash||``).match(/^#\/directory\/([^/?#]+)/);
  if(!m){
-  if(ayaBioFor||ayaBioText){ayaBioFor=``;ayaBioText=``;var s0=document.getElementById(`aya-bio-card`);if(s0&&s0.parentNode)s0.parentNode.removeChild(s0)}
+  if(ayaBioFor||ayaBioText){ayaBioFor=``;ayaBioText=``;ayaDegreeText=``;var s0=document.getElementById(`aya-bio-card`);if(s0&&s0.parentNode)s0.parentNode.removeChild(s0);var d0=document.querySelector(`.aya-doctor-degree`);if(d0&&d0.parentNode)d0.parentNode.removeChild(d0)}
   return;
  }
  var id=decodeURIComponent(m[1]);
@@ -1098,13 +1137,14 @@ async function bioPanel(){
   var base=emu?`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`:`https://firestore.googleapis.com/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`;
   try{
    var r=await fetch(base+`/clinicDirectory/`+encodeURIComponent(id)+(emu?``:`?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A`));
-   if(r.ok){var j=await r.json();ayaBioText=String(((j.fields||{}).bio||{}).stringValue||``).trim()}
+   if(r.ok){var j=await r.json();ayaBioText=String(((j.fields||{}).bio||{}).stringValue||``).trim();ayaDegreeText=String(((j.fields||{}).doctorDegree||{}).stringValue||``).trim()}
   }catch(e){}
   if(ayaBioFor!==id)return;
  }
  placeBio();
+ placeDegree();
 }
-function tick(){build();adminBadge();ratingsPanel();bioPanel()}
+function tick(){build();adminBadge();ratingsPanel();bioPanel();cardRating()}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaVerifyT);window.__ayaVerifyT=setTimeout(tick,700)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
 try{Zi(ET,function(u){if(u&&!u.isAnonymous)setTimeout(tick,1200)})}catch(e){}
 })();
