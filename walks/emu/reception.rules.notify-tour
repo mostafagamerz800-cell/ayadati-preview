@@ -43,6 +43,15 @@ service cloud.firestore {
     function isService() {
       return signed() && exists(/databases/$(database)/documents/serviceAccounts/$(request.auth.uid));
     }
+    // The reminder sender is one fixed account: the machine account the Apps Script signs in as.
+    // Its uid is written here on purpose. A marker document was the first design, but no client
+    // may write that collection, so it would have needed a hand-made document in every
+    // environment; a uid in the file is the same authority with nothing to forget. The sender
+    // cannot grant itself anything, and changing the sender means editing this line and
+    // republishing the rules. That is the whole rotation procedure: edit, publish, done.
+    function sender() {
+      return signed() && request.auth.uid == '4El5WkPGcEavkMrOU4xXQCVp0Kn2';
+    }
 
     // A patient's own threads, across every clinic they have written to. This is the one
     // collection-group read in the app, and it is scoped to threads whose patientUid is
@@ -1035,7 +1044,7 @@ service cloud.firestore {
       // The ids of this account's own devices. The app keeps them here so the sender can fetch
       // one patient's devices by id. There is no list permission for the sender: it cannot walk
       // every device in the system, only the ids of the one patient whose booking it is sending.
-      allow get: if (signed() && request.auth.uid == uid) || isService();
+      allow get: if (signed() && request.auth.uid == uid) || sender();
       allow list: if signed() && request.auth.uid == uid;
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['ids', 'updatedAt'])
@@ -1049,7 +1058,7 @@ service cloud.firestore {
       // serviceAccounts, may fetch one row by its id for the patient whose booking it is
       // sending, and may not list: a list permission here would be a way to collect every
       // device in the system one account at a time.
-      allow get: if (signed() && request.auth.uid == uid) || isService();
+      allow get: if (signed() && request.auth.uid == uid) || sender();
       allow list: if signed() && request.auth.uid == uid;
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['token', 'platform', 'clinicId', 'role', 'updatedAt'])
@@ -1071,7 +1080,7 @@ service cloud.firestore {
     // refused send shows on their screen instead of failing in silence; only the sender writes it.
     match /clinics/{c}/status/{docId} {
       allow get, list: if signed() && (staff(c) || isAdmin());
-      allow write: if isService();
+      allow write: if sender();
     }
     // A clinic's staff invitations. The invitee reads the one they were sent, before they are
     // a member; the clinic writes them.
