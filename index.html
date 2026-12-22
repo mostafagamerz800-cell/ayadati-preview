@@ -487,10 +487,10 @@ async function pfWrite(path, fields) {
 }
 
 async function pfClinicHeader(c) {
-  var out = { name: '', doctor: '', logo: '', openFrom: '09:00' };
+  var out = { name: '', doctor: '', logo: '', logoMime: 'image/jpeg', openFrom: '09:00' };
   try { var d = await pfGet('clinics/' + c); if (d) { out.name = String(d.name || ''); out.doctor = String(d.doctorName || ''); out.openFrom = String(d.openFrom || '09:00'); } } catch (e) {}
   try { var u = ET.currentUser; if (u && !out.doctor) { var ud = await pfGet('users/' + u.uid); if (ud) out.doctor = String(ud.name || ''); } } catch (e) {}
-  try { var m = await pfGet('clinics/' + c + '/media/clinicPhoto'); if (m && m.data) out.logo = String(m.data); } catch (e) {}
+  try { var m = await pfGet('clinics/' + c + '/media/clinicPhoto'); if (m && m.data) { out.logo = String(m.data); out.logoMime = String(m.mime || 'image/jpeg'); } } catch (e) {}
   return out;
 }
 
@@ -522,7 +522,7 @@ async function pfOpen(c, fileId, seed) {
   var doc = null;
   try { var d = await pfGet('clinics/' + c + '/files/' + fileId); if (d) doc = d; } catch (e) {}
   var head = await pfClinicHeader(c);
-  pfOpenState.clinicName = head.name; pfOpenState.doctorName = head.doctor; pfOpenState.logo = head.logo; pfOpenState.openFrom = head.openFrom;
+  pfOpenState.clinicName = head.name; pfOpenState.doctorName = head.doctor; pfOpenState.logo = head.logo; pfOpenState.logoMime = head.logoMime; pfOpenState.openFrom = head.openFrom;
   if (doc) {
     pfOpenState.exists = true;
     pfOpenState.name = String(doc.name || pfOpenState.name);
@@ -648,7 +648,9 @@ function pfPreview(v) {
   var old = document.getElementById('pf-preview-veil'); if (old) old.remove();
   var veil = document.createElement('div');
   veil.className = 'pf-veil'; veil.id = 'pf-preview-veil';
-  var logo = st.logo && st.logo.indexOf('data:') === 0 ? '<img src="' + st.logo + '" alt="شعار العيادة">' : '';
+  var logoSrc = '';
+  if (st.logo) logoSrc = st.logo.indexOf('data:') === 0 ? st.logo : ('data:' + (st.logoMime || 'image/jpeg') + ';base64,' + st.logo);
+  var logo = logoSrc ? '<img src="' + logoSrc + '" alt="شعار العيادة">' : '';
   veil.innerHTML = '<section class="pf-sheet" role="dialog" aria-modal="true" aria-label="معاينة الوصفة">' +
     '<header class="pf-head"><h2>معاينة الوصفة</h2><p class="pf-sub">هكذا تخرج الورقة من الطابعة.</p><button class="pf-x" type="button">رجوع</button></header>' +
     '<div class="pf-body"><div class="pf-print-preview" id="pf-print-sheet">' +
