@@ -632,11 +632,12 @@ function hV({onBack:e}){
  let approve=async(c)=>{setBusy(c.id);setErr(``);try{
    let uid=ET.currentUser.uid,now=Date.now();
    await Hw(P(V,`clinics/${c.id}`),{verified:!0,verifiedBy:uid,verifiedAt:now,verificationStatus:`approved`,updatedAt:now},{merge:!0});
-   await Hw(P(V,`clinicDirectory/${c.id}`),{id:c.id,name:c.name,address:c.address,mapsUrl:c.mapsUrl,specialtyId:c.specialtyId,specialtyCustom:c.specialtyCustom,slotMinutes:c.slotMinutes,openFrom:c.openFrom,openTo:c.openTo,governorate:c.governorate,center:c.center,pricePiastres:c.pricePiastres,updatedAt:now},{merge:!0});
+   await hD(c.id);
    await load();
  }catch(e){setErr(`تعذّر اعتماد العيادة. حاول مرة أخرى.`)}finally{setBusy(``)}};
  let reject=async(c)=>{let r=window.prompt(`سبب الرفض، ويظهر للطبيب:`,``);if(!r||r.trim().length<3)return;setBusy(c.id);setErr(``);try{
    await Hw(P(V,`clinics/${c.id}`),{verified:!1,verificationStatus:`rejected`,verificationNote:r.trim().slice(0,200),updatedAt:Date.now()},{merge:!0});
+   try{await Ww(P(V,`clinicDirectory/${c.id}`))}catch(e){}
    await load();
  }catch(e){setErr(`تعذّر تسجيل الرفض. حاول مرة أخرى.`)}finally{setBusy(``)}};
  let pending=rows.filter(c=>!c.verified&&(c.regNumber||c.status===`pending`));

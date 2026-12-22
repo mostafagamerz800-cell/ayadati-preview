@@ -67,6 +67,24 @@ await doc.evaluate(() => { const s = document.getElementById('aya-tour-skip'); i
 await wait(800);
 check('clinic', 'the doctor creates a clinic', await doc.evaluate(() => !document.getElementById('clinic-name')));
 
+// A clinic does not appear in the directory until the platform approves it. The walk has no
+// admin session, so it does what the admin page does: approve through the emulator, then let
+// the doctor's own save publish the public card through the app.
+const FS = 'http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents';
+const clinicId = await doc.evaluate(() => (window.__clinicState && window.__clinicState().id) || '');
+const approved = await fetch(`${FS}/clinics/${clinicId}?updateMask.fieldPaths=verified&updateMask.fieldPaths=verificationStatus`, {
+  method: 'PATCH',
+  headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ fields: { verified: { booleanValue: true }, verificationStatus: { stringValue: 'approved' } } }),
+});
+check('clinic', 'the platform can approve the clinic', approved.status === 200, String(approved.status));
+await doc.evaluate(() => { location.hash = '#/clinic/profile'; });
+await wait(4000);
+await clickByText(doc, 'احفظ بيانات العيادة');
+await wait(4000);
+const listed = await fetch(`${FS}/clinicDirectory/${clinicId}`, { headers: { Authorization: 'Bearer owner' } });
+check('clinic', 'an approved clinic is listed in the public directory', listed.status === 200, String(listed.status));
+
 // ---- patient: create an account, then book
 const pat = await fresh();
 await pat.goto(`${BASE}/index.html?emu=1#/join`, { waitUntil: 'domcontentloaded' });
