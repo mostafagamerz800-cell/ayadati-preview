@@ -114,10 +114,14 @@ const bookingText = await text(pat);
 check('patient', 'a signed-in patient sees the day picker, not a sign-in prompt', !bookingText.includes('سجّل الدخول للحجز'), bookingText.replace(/\n+/g, ' | ').slice(0, 100));
 
 // choose a day that has slots
+// Tomorrow, not today: the clinic closes at 17:00, so a walk that runs in the evening finds no
+// slots left on today's chip and fails for the clock rather than for the product.
 const dayPicked = await pat.evaluate(() => {
-  const chips = [...document.querySelectorAll('button')].filter((b) => /(السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس)/.test(b.textContent || '') && (b.textContent || '').length < 24);
-  for (const c of chips) { c.click(); return c.textContent.trim(); }
-  return '';
+  const chips = [...document.querySelectorAll('button')].filter((b) => /(السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة)/.test(b.textContent || '') && (b.textContent || '').length < 24);
+  const pick = chips.length > 1 ? chips[1] : chips[0];
+  if (!pick) return '';
+  pick.click();
+  return pick.textContent.trim();
 });
 await wait(2500);
 check('patient', 'a working day is selected', !!dayPicked, dayPicked);
