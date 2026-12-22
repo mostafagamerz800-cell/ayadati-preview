@@ -1145,7 +1145,11 @@ service cloud.firestore {
       // Only the sender marks one sent, and it may change nothing else.
       allow update: if sender()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
-      allow delete: if false;
+      // A cancelled appointment must not leave a reminder behind, so the patient who owns the
+      // row and the clinic's staff may delete it; the app deletes it in the cancellation
+      // transaction. The sender ignores anything that is not pending, as a second guard.
+      allow delete: if signed()
+        && (resource.data.patientUid == request.auth.uid || staff(resource.data.clinicId));
     }
 
     match /{document=**} {
