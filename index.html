@@ -439,6 +439,7 @@ async function pfGetPublic(path) {
 /* The clinic's own photo, where a patient first sees the clinic: the uploaded image sits in
    clinics/{c}/media/clinicPhoto and the rules make it readable once the clinic is verified.
    The page used to draw the doctor's initials and never looked for the photo at all. */
+var pfPhotoCache = { id: '', src: '' };
 async function pfClinicPhoto() {
   var m = (location.hash || '').match(/^#\/directory\/([^/?#]+)/);
   if (!m) return;
@@ -447,21 +448,36 @@ async function pfClinicPhoto() {
   if (!av) return;
   var top = av.closest('.aya-profile-top') || av.parentElement;
   var card = top && top.parentElement ? top.parentElement : null;
-  if (!card || card.dataset.pfBanner === id || card.dataset.pfBannerBusy === '1') return;
-  card.dataset.pfBannerBusy = '1';
-  var doc = null;
-  try { doc = await pfGetPublic('clinics/' + id + '/media/clinicPhoto'); } catch (e) {}
-  card.dataset.pfBannerBusy = '';
-  if (!doc || !doc.data) return;
-  card.dataset.pfBanner = id;
-  var src = String(doc.data).indexOf('data:') === 0 ? String(doc.data) : ('data:' + String(doc.mime || 'image/jpeg') + ';base64,' + String(doc.data));
-  var banner = document.createElement('img');
-  banner.className = 'pf-clinic-banner';
-  banner.src = src;
-  banner.alt = 'صورة العيادة';
-  banner.setAttribute('style', 'display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;margin:0 0 12px');
-  card.insertBefore(banner, top);
-  av.setAttribute('style', (av.getAttribute('style') || '') + ';display:none');
+  if (!card) return;
+  if (pfPhotoCache.id !== id) {
+    if (card.dataset.pfPhotoBusy === '1') return;
+    card.dataset.pfPhotoBusy = '1';
+    var doc = null;
+    try { doc = await pfGetPublic('clinics/' + id + '/media/clinicPhoto'); } catch (e) {}
+    card.dataset.pfPhotoBusy = '';
+    var src = '';
+    if (doc && doc.data) {
+      src = String(doc.data).indexOf('data:') === 0 ? String(doc.data) : ('data:' + String(doc.mime || 'image/jpeg') + ';base64,' + String(doc.data));
+    }
+    pfPhotoCache = { id: id, src: src };
+  }
+  if (!pfPhotoCache.src) return;
+  var photo = pfPhotoCache.src;
+  if (!card.querySelector('.pf-clinic-banner')) {
+    var banner = document.createElement('img');
+    banner.className = 'pf-clinic-banner';
+    banner.src = photo;
+    banner.alt = 'صورة العيادة';
+    banner.setAttribute('style', 'display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;margin:0 0 12px');
+    card.insertBefore(banner, top);
+  }
+  av.style.display = '';
+  av.style.backgroundImage = 'url("' + photo + '")';
+  av.style.backgroundSize = 'cover';
+  av.style.backgroundPosition = 'center';
+  av.style.backgroundRepeat = 'no-repeat';
+  av.style.color = 'transparent';
+  av.style.overflow = 'hidden';
 }
 
 async function pfLoadVisits(c, fileId) {
