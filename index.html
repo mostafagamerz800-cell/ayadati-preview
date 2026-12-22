@@ -1050,41 +1050,43 @@ async function ratingsPanel(){
  if(!window.__ayaRatingsTimer)window.__ayaRatingsTimer=setTimeout(function(){window.__ayaRatingsTimer=null;ratingsPanel()},5000);
 }
 var ayaBioKey=``;
+var ayaBioText=``,ayaBioFor=``;
+function placeBio(){
+ var hero=document.querySelector(`.aya-profile-top`);
+ var sec=document.getElementById(`aya-bio-card`);
+ if(!ayaBioText){if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);return}
+ if(!hero)return;
+ if(sec&&sec.parentElement===hero&&sec.getAttribute(`data-for`)===ayaBioFor)return;
+ if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);
+ sec=document.createElement(`section`);sec.id=`aya-bio-card`;sec.setAttribute(`data-for`,ayaBioFor);
+ var h=document.createElement(`h2`);h.textContent=`لمحة عن الطبيب`;
+ var p2=document.createElement(`p`);p2.textContent=ayaBioText;
+ sec.style.cssText=`flex:1 0 100%;margin:12px 0 0;padding:10px 0 0;border-top:1px solid rgba(255,255,255,.22);background:transparent`;
+ h.style.cssText=`margin:0 0 6px;font-size:.85rem;color:#dff0e6;font-weight:700`;
+ p2.style.cssText=`margin:0;font-size:.92rem;line-height:1.9;color:#f7f4ee;white-space:pre-wrap`;
+ sec.appendChild(h);sec.appendChild(p2);
+ hero.style.flexWrap=`wrap`;
+ hero.appendChild(sec);
+}
 async function bioPanel(){
  var m=(location.hash||``).match(/^#\/directory\/([^/?#]+)/);
- if(!m)return;
- var id=decodeURIComponent(m[1]);
- var sec=document.getElementById(`aya-bio-card`);
- if(sec&&ayaBioKey===id)return;
- var base=location.search.indexOf(`emu=1`)>=0?`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`:`https://firestore.googleapis.com/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`;
- var bio=``;
- try{
-  var r=await fetch(base+`/clinicDirectory/`+encodeURIComponent(id)+(location.search.indexOf(`emu=1`)>=0?``:`?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A`));
-  if(r.ok){var j=await r.json();bio=String(((j.fields||{}).bio||{}).stringValue||``).trim()}
- }catch(e){return}
- if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);
- ayaBioKey=id;
- if(!bio)return;
- var el2=document.createElement(`section`);el2.id=`aya-bio-card`;
- var h=document.createElement(`h2`);h.textContent=`لمحة عن الطبيب`;
- var p=document.createElement(`p`);p.textContent=bio;
- var top=document.querySelector(`.aya-profile-top`);
- var hero=top&&top.parentElement?top.parentElement:null;
- if(hero){
-  el2.style.cssText=`margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.12)`;
-  h.style.cssText=`margin:0 0 6px;font-size:.85rem;color:#dff0e6;font-weight:700`;
-  p.style.cssText=`margin:0;font-size:.92rem;line-height:1.9;color:#f7f4ee;white-space:pre-wrap`;
-  hero.appendChild(el2);
- } else {
-  var host=document.querySelector(`main`);
-  if(!host)return;
-  el2.style.cssText=`margin:14px;padding:14px 16px;border-radius:16px;background:#f4f1ea;border:1px solid #e6dfd0`;
-  h.style.cssText=`margin:0 0 6px;font-size:1rem;color:#173b36`;
-  p.style.cssText=`margin:0;font-size:.9rem;line-height:1.9;color:#3a4a45;white-space:pre-wrap`;
-  var ratings=document.getElementById(`clinic-ratings`);
-  if(ratings&&ratings.parentElement)ratings.parentElement.insertBefore(el2,ratings);else host.appendChild(el2);
+ if(!m){
+  if(ayaBioFor||ayaBioText){ayaBioFor=``;ayaBioText=``;var s0=document.getElementById(`aya-bio-card`);if(s0&&s0.parentNode)s0.parentNode.removeChild(s0)}
+  return;
  }
- el2.appendChild(h);el2.appendChild(p);
+ var id=decodeURIComponent(m[1]);
+ if(ayaBioFor!==id){
+  ayaBioFor=id;ayaBioText=``;
+  var s1=document.getElementById(`aya-bio-card`);if(s1&&s1.parentNode)s1.parentNode.removeChild(s1);
+  var emu=location.search.indexOf(`emu=1`)>=0;
+  var base=emu?`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`:`https://firestore.googleapis.com/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`;
+  try{
+   var r=await fetch(base+`/clinicDirectory/`+encodeURIComponent(id)+(emu?``:`?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A`));
+   if(r.ok){var j=await r.json();ayaBioText=String(((j.fields||{}).bio||{}).stringValue||``).trim()}
+  }catch(e){}
+  if(ayaBioFor!==id)return;
+ }
+ placeBio();
 }
 function tick(){build();adminBadge();ratingsPanel();bioPanel()}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaVerifyT);window.__ayaVerifyT=setTimeout(tick,700)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
