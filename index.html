@@ -349,7 +349,7 @@ function compress(file,maxDim,maxBytes){return new Promise(function(res,rej){
  img.src=url})}
 var ROWS=[
  {doc:`clinicPhoto`,label:`صورة العيادة`,hint:`صورة واجهة العيادة أو المدخل.`,max:1000,bytes:120000},
- {doc:`doctorPhoto`,label:`صورة الدكتور`,hint:`صورة شخصية واضحة.`,max:1000,bytes:120000},
+ {doc:`doctorPhoto`,label:`صورة الدكتور`,optional:!0,hint:`اختيارية: يمكن تركها، وستبدو صفحتك كاملة من دونها.`,max:1000,bytes:120000},
  {doc:`regDoc`,label:`شهادة القيد`,hint:`صورة شهادة القيد من النقابة.`,max:1400,bytes:250000}
 ];
 function el(tag,attrs,text){var n=document.createElement(tag);if(attrs)for(var k in attrs){if(k===`class`)n.className=attrs[k];else n.setAttribute(k,attrs[k])}if(text!=null)n.textContent=text;return n}
@@ -358,7 +358,7 @@ async function state(id,box){
  try{var d=await Rw(P(V,`clinics/${id}`));reg=d.exists()?String(d.data().regNumber||``):``}catch(e){}
  try{var l=await Vw(Qp(V,`clinics/${id}/media`));l.forEach(function(x){have[x.id]=!0})}catch(e){}
  var inp=box.querySelector(`#aya-reg`);if(inp&&document.activeElement!==inp)inp.value=arabic(reg);
- ROWS.forEach(function(r){var st=box.querySelector(`[data-aya-state="${r.doc}"]`);if(st)st.textContent=have[r.doc]?`تم الرفع.`:`لم تُرفع بعد.`});
+ ROWS.forEach(function(r){var st=box.querySelector(`[data-aya-state="${r.doc}"]`);if(st){if(have[r.doc])st.textContent=`تم الرفع.`;else if(!r.optional)st.textContent=`لم تُرفع بعد.`}});
 }
 async function build(){
  var id=cid();if(!id)return;
@@ -382,14 +382,14 @@ async function build(){
   save.disabled=!1;state(id,fs)};
  ROWS.forEach(function(r){
   var wrap=el(`div`,{class:`clinic-profile-field`});
-  wrap.appendChild(el(`span`,{},r.label));
+  wrap.appendChild(el(`span`,{},r.label+(r.optional?` (اختيارية)`:``)));
   var f=el(`input`,{type:`file`,accept:`image/jpeg,image/png`,id:`aya-file-`+r.doc});
   f.style.display=`none`;f.setAttribute(`aria-hidden`,`true`);f.tabIndex=-1;
   var pick=el(`button`,{class:`portal-button`,type:`button`,id:`aya-pick-`+r.doc},`اختر صورة`);
   pick.style.marginTop=`6px`;pick.onclick=function(){f.click()};
   wrap.appendChild(pick);wrap.appendChild(f);
   var hint=el(`span`,{class:`clinic-profile-readonly`},r.hint);hint.style.fontSize=`.78rem`;wrap.appendChild(hint);
-  var st=el(`span`,{class:`clinic-profile-readonly`},`لم تُرفع بعد.`);st.setAttribute(`data-aya-state`,r.doc);st.style.fontSize=`.8rem`;wrap.appendChild(st);
+  var st=el(`span`,{class:`clinic-profile-readonly`},r.optional?``:`لم تُرفع بعد.`);st.setAttribute(`data-aya-state`,r.doc);st.style.fontSize=`.8rem`;wrap.appendChild(st);
   f.onchange=async function(){
    var file=f.files&&f.files[0];if(!file)return;
    st.textContent=`جارٍ تجهيز الصورة…`;
