@@ -756,5 +756,102 @@ function wN({onBack:e,freeStartsAt:t}){let[n,r]=(0,TN.useState)(SN),[i,a]=(0,TN.
 })();
 </script>
 
+
+<script>
+/* Clinic ratings, public: the average and the comments at the bottom of a clinic's page.
+   Read straight from the ratings collection, which the rules make public for reading and
+   which carries no patient identity at all: booking id, clinic, doctor, stars, note, time. */
+(function(){
+  var P='calm-plate-hkm2h';
+  var DB='ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0';
+  var KEY='AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A';
+  function ar(v){try{return window.__ar?window.__ar(v):String(v)}catch(e){return String(v)}}
+  function base(){
+    if(location.search.indexOf('emu=1')>=0){return 'http://127.0.0.1:8081/v1/projects/'+P+'/databases/'+encodeURIComponent(DB)+'/documents';}
+    return 'https://firestore.googleapis.com/v1/projects/'+P+'/databases/'+encodeURIComponent(DB)+'/documents';
+  }
+  function clinicId(){
+    var m=(location.hash||'').match(/^#\/directory\/([^/?#]+)/);
+    return m?decodeURIComponent(m[1]):'';
+  }
+  function load(id){
+    var url=base()+'/clinics/'+encodeURIComponent(id)+'/ratings?pageSize=60'+(location.search.indexOf('emu=1')>=0?'':'&key='+KEY);
+    return fetch(url).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(!j)return null;
+      return (j.documents||[]).map(function(d){
+        var f=d.fields||{};
+        return {
+          stars:Number((f.stars||{}).integerValue||0),
+          note:String((f.note||{}).stringValue||'').trim(),
+          at:Number((f.at||{}).integerValue||0)
+        };
+      }).filter(function(x){return x.stars>=1}).sort(function(a,b){return b.at-a.at});
+    }).catch(function(){return null});
+  }
+  function stars(n){
+    var s='';for(var i=1;i<=5;i++){s+=i<=n?'★':'☆'}return s;
+  }
+  function day(ms){
+    try{return new Date(ms).toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'})}catch(e){return ''}
+  }
+  function build(list){
+    var sec=document.createElement('section');
+    sec.id='clinic-ratings';
+    sec.dir='rtl';
+    sec.setAttribute('style','margin:18px 0 0;padding:18px;border-radius:18px;background:#fff;box-shadow:0 1px 0 rgba(16,57,49,.06)');
+    if(!list.length){
+      sec.innerHTML='<h2 style="margin:0 0 6px;font-size:1.05rem;color:#103931">تقييمات المرضى</h2><p style="margin:0;color:#5d7268;font-size:.92rem">لا توجد تقييمات بعد. تظهر هنا بعد أن يزور المرضى العيادة ويقيّموها.</p>';
+      return sec;
+    }
+    var total=0;list.forEach(function(x){total+=x.stars});
+    var avg=total/list.length;
+    var avgTxt=ar(Math.round(avg*10)/10).replace('.','٫');
+    var head=document.createElement('div');
+    head.setAttribute('style','display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px');
+    head.innerHTML='<h2 style="margin:0;font-size:1.05rem;color:#103931">تقييمات المرضى</h2>'+
+      '<span style="display:inline-flex;align-items:center;gap:6px;background:#eef4f0;color:#103931;border-radius:999px;padding:4px 10px;font-size:.85rem">'+
+      '<b style="font-size:1rem">'+avgTxt+'</b><span aria-hidden="true" style="color:#c99a2e">'+stars(Math.round(avg))+'</span>'+
+      '<span style="color:#5d7268">من '+ar(list.length)+(list.length===1?' تقييم':' تقييم')+'</span></span>';
+    sec.appendChild(head);
+    var ul=document.createElement('div');
+    ul.setAttribute('style','display:grid;gap:10px');
+    list.forEach(function(x){
+      var item=document.createElement('article');
+      item.setAttribute('style','border-top:1px solid #eef2ef;padding-top:10px');
+      var note=x.note?'<p style="margin:4px 0 0;color:#33473f;font-size:.92rem;line-height:1.7">'+x.note.replace(/[<>&]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c]})+'</p>':'';
+      item.innerHTML='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
+        '<b style="color:#103931;font-size:.92rem">مريض</b>'+
+        '<span aria-hidden="true" style="color:#c99a2e">'+stars(x.stars)+'</span>'+
+        '<span style="color:#7d8f86;font-size:.8rem">'+day(x.at)+'</span></div>'+note;
+      ul.appendChild(item);
+    });
+    sec.appendChild(ul);
+    return sec;
+  }
+  var busy=false;
+  function tick(){
+    var id=clinicId();
+    if(!id)return;
+    if(busy)return;
+    var host=document.querySelector('.directory-container')||document.querySelector('main');
+    if(!host)return;
+    if(host.dataset.ayaRatingsId===id)return;
+    busy=true;
+    host.dataset.ayaRatingsId=id;
+    load(id).then(function(list){
+      busy=false;
+      if(!list)return;
+      var old=document.getElementById('clinic-ratings');
+      if(old)old.remove();
+      host.appendChild(build(list));
+    }).catch(function(){busy=false});
+  }
+  function schedule(){clearTimeout(window.__ayaRatingsT);window.__ayaRatingsT=setTimeout(tick,700)}
+  window.addEventListener('hashchange',function(){var h=document.querySelector('.directory-container');if(h)delete h.dataset.ayaRatingsId;schedule()});
+  try{var mo=new MutationObserver(schedule);mo.observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+  schedule();
+})();
+</script>
+
 </body>
 </html>
