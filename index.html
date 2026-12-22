@@ -419,7 +419,53 @@ async function adminBadge(){
    var sp=document.createElement(`span`);sp.className=`portal-count`;sp.id=`admin-verify-count`;sp.textContent=arabic(n);tab.appendChild(sp)}
  }catch(e){}
 }
-function tick(){build();adminBadge()}
+function ar3(n){return String(n).replace(/[0-9]/g,function(d){return `٠١٢٣٤٥٦٧٨٩`[d]})}
+function arDate(ms){try{return new Date(ms).toLocaleDateString(`ar-EG`,{day:`numeric`,month:`long`})}catch(e){return ``}}
+var ayaRatingsKey=``;
+async function ratingsPanel(){
+ var dash=document.getElementById(`dashboard-screen`);
+ if(!dash)return;
+ var id=cid();if(!id)return;
+ var rows=[];
+ try{
+  var base=location.search.indexOf(`emu=1`)>=0?`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`:`https://firestore.googleapis.com/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`;
+  var res=await fetch(base+`/clinics/`+encodeURIComponent(id)+`/ratings?pageSize=60`+(location.search.indexOf(`emu=1`)>=0?``:`&key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A`));
+  if(!res.ok)return;
+  var j=await res.json();
+  (j.documents||[]).forEach(function(d){var f=d.fields||{};rows.push({stars:Number((f.stars||{}).integerValue||0),note:String((f.note||{}).stringValue||``).trim(),at:Number((f.at||{}).integerValue||0)})});
+  rows=rows.filter(function(r){return r.stars>=1}).sort(function(a,b){return b.at-a.at}).slice(0,5);
+ }catch(e){return}
+ var key=id+`|`+rows.length+`|`+rows.map(function(r){return r.stars}).join(`,`);
+ var old=document.getElementById(`aya-ratings`);
+ if(old&&ayaRatingsKey===key)return;
+ if(old&&old.parentNode)old.parentNode.removeChild(old);
+ ayaRatingsKey=key;
+ var sec=document.createElement(`section`);sec.id=`aya-ratings`;sec.className=`portal-panel`;
+ sec.style.margin=`14px 0 0`;
+ var head=document.createElement(`div`);head.className=`portal-section-heading`;
+ var h=document.createElement(`h2`);h.textContent=`تقييمات عيادتك`;head.appendChild(h);
+ var avg=0;if(rows.length){var sum=0;rows.forEach(function(r){sum+=r.stars});avg=Math.round(sum/rows.length*10)/10}
+ var count=document.createElement(`span`);count.className=`portal-count`;
+ count.textContent=rows.length?`${ar3(avg)} من ٥ · ${ar3(rows.length)} تقييم`:`لا توجد تقييمات بعد`;
+ head.appendChild(count);sec.appendChild(head);
+ if(!rows.length){
+  var p0=document.createElement(`p`);p0.className=`clinic-profile-readonly`;
+  p0.textContent=`تظهر هنا تقييمات المرضى بعد زياراتهم، ولا يمكن لأحد تعديلها أو حذفها.`;
+  sec.appendChild(p0);
+ }else{
+  rows.forEach(function(r){
+   var row=document.createElement(`div`);row.className=`clinic-profile-field`;row.style.gap=`2px`;
+   var stars=document.createElement(`span`);stars.textContent=`★★★★★`.slice(0,Math.max(0,Math.min(5,r.stars)))+`☆☆☆☆☆`.slice(0,5-Math.max(0,Math.min(5,r.stars)));
+   stars.style.color=`#ae8735`;stars.style.letterSpacing=`2px`;row.appendChild(stars);
+   if(r.note){var note=document.createElement(`span`);note.textContent=r.note;row.appendChild(note)}
+   var when=document.createElement(`span`);when.className=`clinic-profile-readonly`;when.style.fontSize=`.78rem`;when.textContent=arDate(r.at);row.appendChild(when);
+   sec.appendChild(row)});
+ }
+ var host=dash.querySelector(`.dash-totals`);
+ if(host&&host.parentElement)host.parentElement.insertBefore(sec,host.nextSibling);else dash.appendChild(sec);
+ if(!window.__ayaRatingsTimer)window.__ayaRatingsTimer=setTimeout(function(){window.__ayaRatingsTimer=null;ratingsPanel()},5000);
+}
+function tick(){build();adminBadge();ratingsPanel()}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaVerifyT);window.__ayaVerifyT=setTimeout(tick,700)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
 try{Zi(ET,function(u){if(u&&!u.isAnonymous)setTimeout(tick,1200)})}catch(e){}
 })();
