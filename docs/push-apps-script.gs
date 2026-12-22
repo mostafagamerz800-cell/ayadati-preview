@@ -152,6 +152,9 @@ function pushReminders() {
     }
   });
 
+  // The doctor's own alert for the same booking: queue plus the clinic's doctor list only.
+  try { pushDoctorAlerts_(token, out); } catch (e) { out.error = out.error || String(e.message || e).slice(0, 120); }
+
   // Keep the marker map small: drop entries older than two days.
   var keep = {};
   Object.keys(sent).forEach(function (k) { if (now - sent[k] < 2 * 86400000) { keep[k] = sent[k]; } });
@@ -160,6 +163,91 @@ function pushReminders() {
   out.ok = out.failed === 0;
   try { pushStatus_(clinic, out, token); } catch (e) { out.error = out.error || String(e.message || e); }
   Logger.log('pushReminders: ' + JSON.stringify(out));
+  return out;
+}
+
+// ── Doctor alerts ─────────────────────────────────────────────────────────
+// A booking writes one row into the reminders queue. That row is also the doctor's cue: this
+// pass reads the queue and the clinic's own doctor list, never the bookings collection, so the
+// sender still cannot see an appointment. The copy is the clinic name and the time, nothing
+// about the patient.
+function pushPending_(token) {
+  var r = UrlFetchApp.fetch(pushBase_() + ':runQuery', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token },
+    payload: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'reminders' }],
+      where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'pending' } } },
+      limit: 50 } })
+  });
+  if (r.getResponseCode() !== 200) { throw new Error('queue query failed: ' + r.getResponseCode()); }
+  return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    var f = x.document.fields || {};
+    return {
+      id: x.document.name.split('/').pop(),
+      clinicId: (f.clinicId || {}).stringValue || '',
+      slotAt: Number((f.slotAt || {}).integerValue || 0)
+    };
+  });
+}
+
+function pushList_(path, token) {
+  var r = UrlFetchApp.fetch(pushBase_() + '/' + path + '?pageSize=50', {
+    headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (r.getResponseCode() === 404) { return []; }
+  if (r.getResponseCode() !== 200) { return []; }
+  var j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) { j = {}; }
+  return (j.documents || []).map(function (d) {
+    var f = d.fields || {};
+    return { id: d.name.split('/').pop(), memberUid: (f.memberUid || {}).stringValue || '' };
+  });
+}
+
+function pushDoctorAlerts_(token, out) {
+  var props = pushProps_();
+  var sent = {};
+  try { sent = JSON.parse(props.getProperty('PUSH_SENT_DOC') || '{}'); } catch (e) { sent = {}; }
+  var now = Date.now();
+  out.doctorSent = 0;
+  var rows = pushPending_(token);
+  rows.forEach(function (row) {
+    if (!row.clinicId || sent[row.id]) { return; }
+    var doctors = pushList_('clinics/' + row.clinicId + '/doctors', token);
+    if (!doctors.length) { sent[row.id] = now; return; }
+    var clinicDoc = pushGet_('clinics/' + row.clinicId, token);
+    var name = (clinicDoc && clinicDoc.fields && clinicDoc.fields.name && clinicDoc.fields.name.stringValue) || 'عيادتك';
+    var when = Utilities.formatDate(new Date(row.slotAt), 'Africa/Cairo', 'HH:mm');
+    var reached = false;
+    doctors.forEach(function (d) {
+      var uid = d.memberUid || d.id;
+      if (!uid) { return; }
+      var index = pushGet_('devices/' + uid, token);
+      var ids = (index && index.fields && index.fields.ids && index.fields.ids.mapValue && index.fields.ids.mapValue.fields) || {};
+      Object.keys(ids).forEach(function (id) {
+        var tokenDoc = pushGet_('devices/' + uid + '/tokens/' + id, token);
+        var raw = tokenDoc && tokenDoc.fields && tokenDoc.fields.token && tokenDoc.fields.token.stringValue;
+        if (!raw) { return; }
+        var sub;
+        try { sub = JSON.parse(raw); } catch (e) { return; }
+        var res = pushSend_(sub, {
+          title: 'حجز جديد في ' + name,
+          body: 'موعد جديد الساعة ' + when + '.',
+          url: PUSH_APP + '?v=push#/dashboard',
+          tag: 'doc-' + row.id,
+          bookingId: row.id,
+          kind: 'doctor'
+        });
+        if (res.ok) { out.doctorSent++; reached = true; }
+        else if (res.error === 'gone') { reached = true; }
+        else { out.failed++; out.error = res.error || ('http ' + res.status); }
+      });
+    });
+    if (reached) { sent[row.id] = now; }
+  });
+  var keep = {};
+  Object.keys(sent).forEach(function (k) { if (now - sent[k] < 2 * 86400000) { keep[k] = sent[k]; } });
+  props.setProperty('PUSH_SENT_DOC', JSON.stringify(keep));
   return out;
 }
 
