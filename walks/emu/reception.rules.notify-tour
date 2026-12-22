@@ -810,8 +810,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.createdBy == request.auth.uid
         // The visit has to carry the clinic's own examined stamp. Without it a patient could
         // rate an appointment that never happened.
-        && 'examinedAt' in get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data
-        && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.examinedAt is int;
+        // A visit counts as finished when the clinic stamped it, or — for a clinic that forgets to
+        // stamp — when the appointment time passed two hours ago and the booking was not cancelled.
+        && (('examinedAt' in get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data
+             && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.examinedAt is int)
+            || (get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.slotAt is int
+                && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.slotAt + 7200000 < request.time
+                && get(/databases/$(database)/documents/clinics/$(c)/bookings/$(bookingId)).data.status != 'cancelled'));
       // The stars and the comment are immutable: that is what makes a rating worth reading.
       // The admin may only tick it off once he has dealt with it, and change nothing else.
       allow update: if isAdmin()
