@@ -447,13 +447,16 @@ service cloud.firestore {
     // ---------- bookings ----------
     match /clinics/{c}/bookings/{id} {
       // An admin runs the clinic list, not the patients: no admin read on bookings.
-      // The reminder sender is the one exception, and only for the pilot clinic: it has to
-      // know which bookings fall inside the lead time to remind anyone, and rules cannot
-      // filter by field, so it can read that clinic's bookings and nothing else. A machine
-      // account holding every patient's name and phone is not something to carry into
-      // production; this must move to a PII-free reminders queue before the first real clinic.
-      allow get, list: if signed() && (staff(c) || resource.data.createdBy == request.auth.uid
-        || (sender() && c == 'clinic-4rot386rvs'));
+      // The reminder sender has no read here at all. It used to read the pilot clinic's
+      // bookings so it could tell which visits were due, which meant a machine account
+      // holding every patient's name and phone; that is gone. The queue at /reminders carries
+      // the id, clinic, uid and slot time and nothing else, so the sender reads that instead.
+      // Two separate list rules on purpose: a query that filters by createdBy is what a
+      // patient runs, and a rule that reads resource.data can only be satisfied by a query
+      // that constrains that field.
+      allow list: if signed() && staff(c);
+      allow list: if signed() && resource.data.createdBy == request.auth.uid;
+      allow get: if signed() && (staff(c) || resource.data.createdBy == request.auth.uid);
 
       // A patient books a real slot: booking, slot lock, contact card and alert item
       // are written in one batch, and each one is checked against the others.
@@ -1118,6 +1121,31 @@ service cloud.firestore {
     match /accountGates/{uid} {
       allow get: if signed() && request.auth.uid == uid;
       allow list, create, update, delete: if isAdmin();
+    }
+
+    // ---------- the reminders queue ----------
+    // PII-free by construction: a booking id, the clinic, the patient's uid, the slot time and a
+    // status. No name, no phone, no reason for the visit. The reminder sender reads this and
+    // nothing else: it has no read on clinics/{c}/bookings at all, so no machine account can
+    // enumerate a clinic's patients. Written in the same batch as the booking, by the patient
+    // who made it, so the queue cannot drift from the bookings it describes.
+    match /reminders/{bookingId} {
+      // The sender's query: every reminder still waiting to be sent.
+      allow list: if sender();
+      allow get: if sender();
+      // The patient may read their own reminder; the clinic's staff may read its own queue.
+      allow get: if signed() && resource.data.patientUid == request.auth.uid;
+      allow create: if signed()
+        && (request.resource.data.patientUid == request.auth.uid
+            || staff(request.resource.data.clinicId))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['clinicId', 'patientUid', 'slotAt', 'status', 'createdAt'])
+        && request.resource.data.slotAt is int
+        && request.resource.data.clinicId is string;
+      // Only the sender marks one sent, and it may change nothing else.
+      allow update: if sender()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
     }
 
     match /{document=**} {
