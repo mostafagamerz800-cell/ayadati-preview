@@ -758,6 +758,83 @@ async function pfOverdueCard() {
   host.appendChild(card);
 }
 
+
+/* Notifications: ask once from inside the app, never with a dialog the page throws at a visitor.
+   A dismissed prompt comes back once after a few days and then stays quiet until the person
+   turns it on from settings. A browser that has already refused is never asked again; settings
+   says plainly how to undo that refusal. */
+var PF_NOTIF_KEY = 'aya.notif.prompt';
+var PF_NOTIF_AGAIN_MS = 3 * 86400000;
+function pfNotifRead() { try { return JSON.parse(localStorage.getItem(PF_NOTIF_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function pfNotifSave(v) { try { localStorage.setItem(PF_NOTIF_KEY, JSON.stringify(v)); } catch (e) {} }
+function pfNotifPerm() {
+  try { return (typeof Notification !== 'undefined' && Notification.permission) || 'unsupported'; } catch (e) { return 'unsupported'; }
+}
+function pfNotifWant() {
+  var perm = pfNotifPerm();
+  if (perm !== 'default') return null;
+  var st = pfNotifRead();
+  if (st.done) return null;
+  if (st.shown && st.last && (Date.now() - st.last) < PF_NOTIF_AGAIN_MS) return null;
+  if ((st.shown || 0) >= 2) return null;
+  return st;
+}
+function pfNotifClose() { var el = document.getElementById('pf-notif'); if (el) el.remove(); }
+function pfNotifShow(text) {
+  if (document.getElementById('pf-notif')) return;
+  pfStyle();
+  var el = document.createElement('div');
+  el.id = 'pf-notif';
+  el.setAttribute('dir', 'rtl');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'تفعيل الإشعارات');
+  el.setAttribute('style', 'position:fixed;inset-inline:12px;bottom:86px;z-index:8500;background:#fff;border-radius:16px;padding:14px;box-shadow:0 8px 28px rgba(16,57,49,.22);display:flex;flex-direction:column;gap:10px');
+  el.innerHTML = '<p style="margin:0;font-size:.95rem;line-height:1.7;color:#103931">' + pfEsc(text) + '</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="pf-notif-yes" class="pf-btn primary" style="flex:1">فعّل الإشعارات</button>' +
+    '<button type="button" id="pf-notif-later" class="pf-btn ghost">لاحقًا</button></div>';
+  document.body.appendChild(el);
+  el.querySelector('#pf-notif-later').addEventListener('click', function () {
+    var st = pfNotifRead();
+    st.shown = (st.shown || 0) + 1; st.last = Date.now();
+    if (st.shown >= 2) st.done = 1;
+    pfNotifSave(st);
+    pfNotifClose();
+  });
+  el.querySelector('#pf-notif-yes').addEventListener('click', async function () {
+    var st = pfNotifRead();
+    st.shown = (st.shown || 0) + 1; st.last = Date.now(); st.done = 1;
+    pfNotifSave(st);
+    try {
+      if (window.__ayaPushEnable) {
+        var res = await window.__ayaPushEnable();
+        if (res && res.ok) { pfNotifClose(); return; }
+      }
+    } catch (e) {}
+    pfNotifClose();
+  });
+}
+function pfNotifSettingsLine() {
+  var host = document.getElementById('settings-screen');
+  if (!host || host.dataset.pfNotifLine === '1') return;
+  if (pfNotifPerm() !== 'denied') return;
+  host.dataset.pfNotifLine = '1';
+  var p = document.createElement('p');
+  p.setAttribute('style', 'margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#fff;color:#4a6157;font-size:.88rem;line-height:1.8');
+  p.textContent = 'الإشعارات موقوفة لهذا الموقع من إعدادات المتصفح. لإعادة تشغيلها: اضغط رمز القفل بجانب عنوان الموقع، ثم الإشعارات، ثم اسمح بها.';
+  host.appendChild(p);
+}
+function pfNotifTick() {
+  var hash = location.hash || '';
+  var isPatient = hash.indexOf('#/patient') === 0;
+  var isDoctor = hash.indexOf('#/doctor') === 0 || hash.indexOf('#/dashboard') === 0;
+  if (isPatient || isDoctor) {
+    if (pfNotifWant()) {
+      pfNotifShow(isPatient ? 'فعّل الإشعارات ليصلك موعدك' : 'فعّل الإشعارات ليصلك كل حجز جديد');
+    }
+  } else { pfNotifClose(); }
+  pfNotifSettingsLine();
+}
+
 function pfQueueButtons() {
   var arts = document.querySelectorAll('.doctor-queue article[data-booking-id]');
   Array.prototype.forEach.call(arts, function (a) {
@@ -782,7 +859,7 @@ function pfQueueButtons() {
   });
 }
 
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
