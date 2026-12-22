@@ -363,6 +363,7 @@ function pfStyle() {
     '.pf-patients .pf-who b{color:#103931;font-size:.92rem}',
     '.pf-patients .pf-who small{color:#6b8078;font-size:.78rem}',
     '.pf-open{background:#103931;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}',
+    '@media (max-width:900px){.portal-metrics{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:10px;-webkit-overflow-scrolling:touch}.portal-metrics>.portal-metric{flex:0 0 46%!important;min-width:46%!important;scroll-snap-align:start}}',
     '.pf-search{width:100%;box-sizing:border-box;border:1px solid #d9e2db;border-radius:12px;padding:9px 12px;font:inherit;font-size:.9rem;margin-bottom:10px}',
     '.pf-row-btn{background:#eef4f0;color:#103931;border:0;border-radius:9px;padding:6px 11px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;margin-inline-start:6px}',
     '@media print{body>*{display:none!important}.pf-veil{position:static!important;background:#fff!important;display:block!important}.pf-head,.pf-body>*:not(.pf-print-preview),.pf-x{display:none!important}.pf-sheet{max-width:none!important;box-shadow:none!important;background:#fff!important}.pf-body{padding:0!important}.pf-print-preview{box-shadow:none!important;padding:0!important}}'
@@ -408,6 +409,27 @@ function pfDec(doc) {
   });
   return out;
 }
+function pfDayKey(ms) { var d = new Date(ms); return '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+function pfFuId(fileId, at) { return 'fu-' + fileId + '-' + pfDayKey(at); }
+async function pfDelete(path) {
+  var tok = await pfToken();
+  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
+  var r = await fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } });
+  return r.ok || r.status === 404;
+}
+/* The queue row the sender already reads: booking id, clinic, patient uid, slot time, status.
+   A follow-up has no booking, so its id starts with fu- and its slot time is the clinic's own
+   opening time on the day the doctor asked the patient to come back. One hour before that is
+   the same lead the sender already uses for a booked appointment. */
+async function pfWriteFuRow(c, fileId, followUpAt, openFrom) {
+  var parts = String(openFrom || '09:00').split(':');
+  var hh = Number(parts[0] || 9), mm = Number(parts[1] || 0);
+  var when = new Date(followUpAt); when.setHours(hh, mm, 0, 0);
+  await pfWrite('reminders/' + pfFuId(fileId, followUpAt), {
+    clinicId: c, patientUid: fileId, slotAt: when.getTime(), status: 'pending', createdAt: Date.now()
+  });
+  return when.getTime();
+}
 async function pfGet(path) {
   var tok = await pfToken();
   var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
@@ -434,8 +456,8 @@ async function pfWrite(path, fields) {
 }
 
 async function pfClinicHeader(c) {
-  var out = { name: '', doctor: '', logo: '' };
-  try { var d = await pfGet('clinics/' + c); if (d) { out.name = String(d.name || ''); out.doctor = String(d.doctorName || ''); } } catch (e) {}
+  var out = { name: '', doctor: '', logo: '', openFrom: '09:00' };
+  try { var d = await pfGet('clinics/' + c); if (d) { out.name = String(d.name || ''); out.doctor = String(d.doctorName || ''); out.openFrom = String(d.openFrom || '09:00'); } } catch (e) {}
   try { var u = ET.currentUser; if (u && !out.doctor) { var ud = await pfGet('users/' + u.uid); if (ud) out.doctor = String(ud.name || ''); } } catch (e) {}
   try { var m = await pfGet('clinics/' + c + '/media/clinicPhoto'); if (m && m.data) out.logo = String(m.data); } catch (e) {}
   return out;
@@ -469,7 +491,7 @@ async function pfOpen(c, fileId, seed) {
   var doc = null;
   try { var d = await pfGet('clinics/' + c + '/files/' + fileId); if (d) doc = d; } catch (e) {}
   var head = await pfClinicHeader(c);
-  pfOpenState.clinicName = head.name; pfOpenState.doctorName = head.doctor; pfOpenState.logo = head.logo;
+  pfOpenState.clinicName = head.name; pfOpenState.doctorName = head.doctor; pfOpenState.logo = head.logo; pfOpenState.openFrom = head.openFrom;
   if (doc) {
     pfOpenState.exists = true;
     pfOpenState.name = String(doc.name || pfOpenState.name);
@@ -558,16 +580,22 @@ async function pfSave() {
     };
     if (fuDays) visitDoc.followUpDays = fuDays;
     await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, visitDoc);
-    if (fuDays) {
-      var fNow = await pfGet('clinics/' + st.clinic + '/files/' + st.fileId);
-      if (fNow) {
-        await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId, {
-          id: st.fileId, name: String(fNow.name || st.name || 'مريض'),
-          phone: String(fNow.phone || ''), followUpAt: now + fuDays * 86400000,
-          createdAt: Number(fNow.createdAt || now), updatedAt: now, createdBy: String(fNow.createdBy || u.uid)
-        });
-        st.followUpAt = now + fuDays * 86400000;
+    var fNow = await pfGet('clinics/' + st.clinic + '/files/' + st.fileId);
+    var prevFu = fNow ? Number(fNow.followUpAt || 0) : 0;
+    if (fNow && (fuDays || prevFu)) {
+      var fuAt = fuDays ? now + fuDays * 86400000 : 0;
+      await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId, {
+        id: st.fileId, name: String(fNow.name || st.name || 'مريض'),
+        phone: String(fNow.phone || ''), followUpAt: fuAt,
+        createdAt: Number(fNow.createdAt || now), updatedAt: now, createdBy: String(fNow.createdBy || u.uid)
+      });
+      if (prevFu && (!fuAt || pfFuId(st.fileId, prevFu) !== pfFuId(st.fileId, fuAt))) {
+        try { await pfDelete('reminders/' + pfFuId(st.fileId, prevFu)); } catch (e) {}
       }
+      if (fuAt) {
+        st.followUpAt = fuAt;
+        try { await pfWriteFuRow(st.clinic, st.fileId, fuAt, st.openFrom); } catch (e) {}
+      } else { st.followUpAt = 0; }
     }
     await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, {
       id: vid, at: now, diagnosis: dx, notes: notes, rx: rx, bookingId: st.bookingId || '',
@@ -662,7 +690,10 @@ async function pfOverdue(c) {
     var booked = bookings.some(function (b) {
       return String(b.patientUid || '') === f.id && Number(b.createdAt || 0) >= setAt;
     });
-    if (booked) return;
+    if (booked) {
+      try { pfDelete('reminders/' + pfFuId(f.id, at)).catch(function () {}); } catch (e) {}
+      return;
+    }
     out.push({ id: f.id, name: String(f.name || 'مريض'), phone: String(f.phone || ''), at: at });
   });
   out.sort(function (a, b) { return a.at - b.at; });
