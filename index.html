@@ -351,7 +351,7 @@ function pfStyle() {
     '.pf-empty{margin:0;font-size:.9rem;color:#5d7268;line-height:1.8}',
     '.pf-print-preview{background:#fff;border-radius:6px;padding:22px;box-shadow:0 1px 4px rgba(16,57,49,.12);color:#103931}',
     '.pf-print-preview .pf-pp-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #103931;padding-bottom:10px;margin-bottom:12px}',
-    '.pf-print-preview .pf-pp-head img{width:54px;height:54px;object-fit:cover;border-radius:10px}',
+    '.pf-print-preview .pf-pp-head img{width:76px;height:76px;object-fit:cover;border-radius:10px}',
     '.pf-print-preview h4{margin:0;font-size:1.05rem}',
     '.pf-print-preview .pf-pp-meta{margin:0;font-size:.8rem;color:#4a6157}',
     '.pf-print-preview h5{margin:14px 0 6px;font-size:.95rem;color:#103931}',
@@ -423,75 +423,24 @@ async function pfClinicPhoto() {
   var m = (location.hash || '').match(/^#\/directory\/([^/?#]+)/);
   if (!m) return;
   var id = decodeURIComponent(m[1]);
-  var host = document.querySelector('.aya-avatar-large') || document.querySelector('.clinic-hero .aya-avatar');
-  if (!host || host.dataset.pfPhoto === id || host.dataset.pfPhotoBusy === '1') return;
-  host.dataset.pfPhotoBusy = '1';
+  var av = document.querySelector('.aya-avatar-large') || document.querySelector('.clinic-hero .aya-avatar');
+  if (!av) return;
+  var card = av.closest('.clinic-hero-card') || av.closest('.directory-hero') || av.parentElement;
+  if (!card || card.dataset.pfBanner === id || card.dataset.pfBannerBusy === '1') return;
+  card.dataset.pfBannerBusy = '1';
   var doc = null;
   try { doc = await pfGetPublic('clinics/' + id + '/media/clinicPhoto'); } catch (e) {}
-  host.dataset.pfPhotoBusy = '';
+  card.dataset.pfBannerBusy = '';
   if (!doc || !doc.data) return;
-  host.dataset.pfPhoto = id;
-  var img = document.createElement('img');
-  img.src = 'data:' + String(doc.mime || 'image/jpeg') + ';base64,' + String(doc.data);
-  img.alt = 'صورة العيادة';
-  img.setAttribute('style', 'width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block');
-  host.textContent = '';
-  host.appendChild(img);
-  host.setAttribute('style', (host.getAttribute('style') || '') + ';overflow:hidden;padding:0');
-}
-
-function pfDayKey(ms) { var d = new Date(ms); return '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
-function pfFuId(fileId, at) { return 'fu-' + fileId + '-' + pfDayKey(at); }
-async function pfDelete(path) {
-  var tok = await pfToken();
-  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
-  var r = await fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } });
-  return r.ok || r.status === 404;
-}
-/* The queue row the sender already reads: booking id, clinic, patient uid, slot time, status.
-   A follow-up has no booking, so its id starts with fu- and its slot time is the clinic's own
-   opening time on the day the doctor asked the patient to come back. One hour before that is
-   the same lead the sender already uses for a booked appointment. */
-async function pfWriteFuRow(c, fileId, followUpAt, openFrom) {
-  var parts = String(openFrom || '09:00').split(':');
-  var hh = Number(parts[0] || 9), mm = Number(parts[1] || 0);
-  var when = new Date(followUpAt); when.setHours(hh, mm, 0, 0);
-  await pfWrite('reminders/' + pfFuId(fileId, followUpAt), {
-    clinicId: c, patientUid: fileId, slotAt: when.getTime(), status: 'pending', createdAt: Date.now()
-  });
-  return when.getTime();
-}
-async function pfGet(path) {
-  var tok = await pfToken();
-  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
-  var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('read ' + r.status);
-  return pfDec(await r.json());
-}
-async function pfList(path) {
-  var tok = await pfToken();
-  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + '?pageSize=300' + (pfEmu() ? '' : '&key=' + PF_KEY);
-  var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
-  if (r.status === 404) return [];
-  if (!r.ok) throw new Error('list ' + r.status);
-  var j = await r.json();
-  return (j.documents || []).map(pfDec);
-}
-async function pfWrite(path, fields) {
-  var tok = await pfToken();
-  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
-  var r = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: pfEnc(fields) }) });
-  if (!r.ok) { var t = ''; try { t = await r.text(); } catch (e) {} throw new Error('write ' + r.status + ' ' + t.slice(0, 120)); }
-  return true;
-}
-
-async function pfClinicHeader(c) {
-  var out = { name: '', doctor: '', logo: '', logoMime: 'image/jpeg', openFrom: '09:00' };
-  try { var d = await pfGet('clinics/' + c); if (d) { out.name = String(d.name || ''); out.doctor = String(d.doctorName || ''); out.openFrom = String(d.openFrom || '09:00'); } } catch (e) {}
-  try { var u = ET.currentUser; if (u && !out.doctor) { var ud = await pfGet('users/' + u.uid); if (ud) out.doctor = String(ud.name || ''); } } catch (e) {}
-  try { var m = await pfGet('clinics/' + c + '/media/clinicPhoto'); if (m && m.data) { out.logo = String(m.data); out.logoMime = String(m.mime || 'image/jpeg'); } } catch (e) {}
-  return out;
+  card.dataset.pfBanner = id;
+  var src = String(doc.data).indexOf('data:') === 0 ? String(doc.data) : ('data:' + String(doc.mime || 'image/jpeg') + ';base64,' + String(doc.data));
+  var banner = document.createElement('img');
+  banner.className = 'pf-clinic-banner';
+  banner.src = src;
+  banner.alt = 'صورة العيادة';
+  banner.setAttribute('style', 'display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;margin:0 0 12px');
+  card.insertBefore(banner, card.firstChild);
+  av.setAttribute('style', (av.getAttribute('style') || '') + ';display:none');
 }
 
 async function pfLoadVisits(c, fileId) {
