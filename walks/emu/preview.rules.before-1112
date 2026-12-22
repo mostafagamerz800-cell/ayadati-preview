@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+
+    function getUserData(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+
+    function hasUserDoc(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+
+    function getUserRole(uid) {
+      return hasUserDoc(uid) ? getUserData(uid).role : '';
+    }
+
+
+    function isDoctorOrReception() {
+      return isSignedIn() && (getUserRole(request.auth.uid) == 'doctor' || getUserRole(request.auth.uid) == 'reception');
+    }
+
+
+    // 1. Users collection
+    // - Document ID is the user's Auth UID
+    // - Each user can only read their own document
+    // - New users are created with default role 'patient'
+    // - Users CANNOT change their own role field (only from Firebase Console)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      
+      allow create: if isOwner(userId) 
+        && request.resource.data.role == 'patient'
+        && request.resource.data.name is string
+        && request.resource.data.email is string;
+
+
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']);
+
+
+      allow delete: if false;
+    }
+
+
+    // 2. Patients collection
+    // - Doctor and reception can read and write all patients
+    // - Patient can only read their own record (matching userId or document ID)
+    match /patients/{patientId} {
+      allow read: if isDoctorOrReception() 
+        || (isSignedIn() && (resource.data.userId == request.auth.uid || patientId == request.auth.uid));
+
+
+      allow write: if isDoctorOrReception()
+        || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+    }
+  }
+}
+
