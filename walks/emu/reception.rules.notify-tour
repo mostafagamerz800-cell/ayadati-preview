@@ -404,21 +404,23 @@ service cloud.firestore {
     }
     match /clinics/{c}/files/{fileId} {
       function fileShape(d) {
-        return d.keys().hasOnly(['id', 'name', 'phone', 'createdAt', 'updatedAt', 'createdBy'])
+        return d.keys().hasOnly(['id', 'name', 'phone', 'followUpAt', 'createdAt', 'updatedAt', 'createdBy'])
           && d.keys().hasAll(['id', 'name', 'createdAt', 'updatedAt'])
+          && (!('followUpAt' in d) || (d.followUpAt is int && d.followUpAt >= 0))
           && d.id == fileId
           && d.name is string && d.name.size() > 0 && d.name.size() <= 100
           && (!('phone' in d) || (d.phone is string && d.phone.size() <= 20))
           && d.createdAt is int && d.updatedAt is int;
       }
       function visitShape(d) {
-        return d.keys().hasOnly(['id', 'at', 'diagnosis', 'notes', 'rx', 'bookingId',
+        return d.keys().hasOnly(['id', 'at', 'diagnosis', 'notes', 'rx', 'followUpDays', 'bookingId',
                                  'createdAt', 'updatedAt', 'createdBy'])
           && d.keys().hasAll(['id', 'at', 'createdAt', 'updatedAt'])
           && d.at is int
           && (!('diagnosis' in d) || (d.diagnosis is string && d.diagnosis.size() <= 1000))
           && (!('notes' in d) || (d.notes is string && d.notes.size() <= 4000))
           && (!('rx' in d) || (d.rx is string && d.rx.size() <= 2000))
+          && (!('followUpDays' in d) || (d.followUpDays is int && d.followUpDays >= 1 && d.followUpDays <= 365))
           && d.createdAt is int && d.updatedAt is int;
       }
       allow get, list: if clinicDoctor(c);

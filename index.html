@@ -444,7 +444,7 @@ async function pfClinicHeader(c) {
 async function pfLoadVisits(c, fileId) {
   try {
     var list = await pfList('clinics/' + c + '/files/' + fileId + '/visits');
-    return list.map(function (v) { return { id: v.id, at: Number(v.at || 0), diagnosis: String(v.diagnosis || ''), notes: String(v.notes || ''), rx: String(v.rx || ''), bookingId: String(v.bookingId || '') }; })
+    return list.map(function (v) { return { id: v.id, at: Number(v.at || 0), diagnosis: String(v.diagnosis || ''), notes: String(v.notes || ''), rx: String(v.rx || ''), followUpDays: Number(v.followUpDays || 0), bookingId: String(v.bookingId || '') }; })
       .sort(function (a, b) { return b.at - a.at; });
   } catch (e) { return []; }
 }
@@ -489,6 +489,7 @@ function pfRender() {
       (v.diagnosis ? '<p class="pf-line"><em>التشخيص</em>' + pfEsc(v.diagnosis) + '</p>' : '') +
       (v.notes ? '<p class="pf-line"><em>ملاحظات الزيارة</em>' + pfEsc(v.notes) + '</p>' : '') +
       (v.rx ? '<p class="pf-line"><em>الوصفة</em>' + pfEsc(v.rx) + '</p>' : '') +
+      (v.followUpDays ? '<p class="pf-line"><em>متابعة بعد</em>' + pfNum(v.followUpDays) + ' يومًا · ' + pfDay(v.at + v.followUpDays * 86400000) + '</p>' : '') +
       '<div class="pf-actions"><button class="pf-btn ghost" type="button" data-pf-print="' + i + '">معاينة الوصفة للطباعة</button></div>' +
       '</article>';
   }).join('') : '<p class="pf-empty">لا توجد زيارات مكتوبة بعد. أول زيارة تكتبها هنا تفتح سجل المريض في هذه العيادة.</p>';
@@ -507,6 +508,7 @@ function pfRender() {
         '<label class="pf-field"><span>التشخيص</span><textarea id="pf-dx" rows="2" placeholder="ما وجدته في الكشف"></textarea></label>' +
         '<label class="pf-field"><span>ملاحظات الزيارة</span><textarea id="pf-notes" rows="3" placeholder="ما قاله المريض، والفحص، وما طلبت إعادته"></textarea></label>' +
         '<label class="pf-field"><span>الوصفة</span><textarea id="pf-rx" rows="3" placeholder="الدواء، الجرعة، ومدة الاستخدام"></textarea></label>' +
+        '<label class="pf-field"><span>متابعة بعد (أيام) — اختياري</span><input id="pf-fu" type="text" inputmode="numeric" placeholder="اتركه فارغًا إن لم تطلب متابعة"></label>' +
         '<div class="pf-actions"><button class="pf-btn primary" type="button" id="pf-save">حفظ الزيارة</button>' +
         '<button class="pf-btn ghost" type="button" id="pf-print-blank">معاينة الوصفة للطباعة</button>' +
         '<span class="pf-note" id="pf-msg"></span></div></section>' +
@@ -530,6 +532,9 @@ async function pfSave() {
   var dx = (document.getElementById('pf-dx') || {}).value || '';
   var notes = (document.getElementById('pf-notes') || {}).value || '';
   var rx = (document.getElementById('pf-rx') || {}).value || '';
+  var fuRaw = String((document.getElementById('pf-fu') || {}).value || '').replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }).trim();
+  var fuDays = fuRaw ? Math.round(Number(fuRaw)) : 0;
+  if (fuRaw && (!isFinite(fuDays) || fuDays < 1 || fuDays > 365)) { if (msg) msg.textContent = 'اكتب عدد أيام المتابعة بالأرقام، من يوم إلى ٣٦٥ يومًا.'; return; }
   dx = dx.trim().slice(0, 1000); notes = notes.trim().slice(0, 4000); rx = rx.trim().slice(0, 2000);
   if (!dx && !notes && !rx) { if (msg) msg.textContent = 'اكتب التشخيص أو الملاحظات أو الوصفة قبل الحفظ.'; return; }
   if (btn) { btn.disabled = true; }
@@ -545,12 +550,25 @@ async function pfSave() {
       st.exists = true;
     }
     var vid = 'v' + now.toString(36);
-    await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, {
+    var visitDoc = {
       id: vid, at: now,
       diagnosis: dx, notes: notes, rx: rx,
       bookingId: st.bookingId || '',
       createdAt: now, updatedAt: now, createdBy: u.uid
-    });
+    };
+    if (fuDays) visitDoc.followUpDays = fuDays;
+    await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, visitDoc);
+    if (fuDays) {
+      var fNow = await pfGet('clinics/' + st.clinic + '/files/' + st.fileId);
+      if (fNow) {
+        await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId, {
+          id: st.fileId, name: String(fNow.name || st.name || 'مريض'),
+          phone: String(fNow.phone || ''), followUpAt: now + fuDays * 86400000,
+          createdAt: Number(fNow.createdAt || now), updatedAt: now, createdBy: String(fNow.createdBy || u.uid)
+        });
+        st.followUpAt = now + fuDays * 86400000;
+      }
+    }
     await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, {
       id: vid, at: now, diagnosis: dx, notes: notes, rx: rx, bookingId: st.bookingId || '',
       createdAt: now, updatedAt: now, createdBy: u.uid
@@ -629,6 +647,86 @@ async function pfPatientsPanel() {
   });
 }
 
+
+/* Overdue follow-ups: the doctor asked the patient to come back on a date, the date has passed,
+   and the patient has not booked since. One number on the dashboard, and the list behind it. */
+async function pfOverdue(c) {
+  var files = [], bookings = [];
+  try { files = await pfList('clinics/' + c + '/files'); } catch (e) { files = []; }
+  try { bookings = await pfList('clinics/' + c + '/bookings'); } catch (e) { bookings = []; }
+  var now = Date.now(), out = [];
+  files.forEach(function (f) {
+    var at = Number(f.followUpAt || 0);
+    if (!at || at >= now) return;
+    var setAt = Number(f.updatedAt || 0);
+    var booked = bookings.some(function (b) {
+      return String(b.patientUid || '') === f.id && Number(b.createdAt || 0) >= setAt;
+    });
+    if (booked) return;
+    out.push({ id: f.id, name: String(f.name || 'مريض'), phone: String(f.phone || ''), at: at });
+  });
+  out.sort(function (a, b) { return a.at - b.at; });
+  return out;
+}
+
+function pfOverdueList(rows) {
+  pfStyle();
+  var old = document.getElementById('pf-overdue-veil'); if (old) old.remove();
+  var veil = document.createElement('div');
+  veil.className = 'pf-veil'; veil.id = 'pf-overdue-veil';
+  var body = rows.length ? '<ul class="pf-patients">' + rows.map(function (x) {
+    return '<li><span class="pf-who"><b>' + pfEsc(x.name) + '</b><small>' + (x.phone ? pfEsc(x.phone) : 'بلا هاتف') + ' · متابعة كانت في ' + pfDay(x.at) + '</small></span>' +
+      '<button class="pf-open" type="button" data-pf-file="' + pfEsc(x.id) + '" data-pf-name="' + pfEsc(x.name) + '" data-pf-phone="' + pfEsc(x.phone) + '">فتح الملف</button></li>';
+  }).join('') + '</ul>' : '<p class="pf-empty">لا متابعات متأخرة. كل من طلبتَ منه العودة إما حجز أو لم يحن موعده بعد.</p>';
+  veil.innerHTML = '<section class="pf-sheet" role="dialog" aria-modal="true" aria-label="متابعات متأخرة">' +
+    '<header class="pf-head"><div class="pf-head-t"><h2>متابعات متأخرة</h2><p class="pf-sub">' + pfNum(rows.length) + ' مريضًا طلبتَ منهم العودة ولم يحجزوا.</p></div>' +
+    '<button class="pf-x" type="button">إغلاق</button></header>' +
+    '<div class="pf-body"><section class="pf-card">' + body + '</section></div></section>';
+  document.body.appendChild(veil);
+  veil.querySelector('.pf-x').addEventListener('click', function () { veil.remove(); });
+  veil.addEventListener('click', function (ev) { if (ev.target === veil) veil.remove(); });
+  veil.addEventListener('click', async function (ev) {
+    var b = ev.target.closest('[data-pf-file]'); if (!b) return;
+    var c = await myClinic(); if (!c) return;
+    veil.remove();
+    pfOpen(c, b.getAttribute('data-pf-file'), { name: b.getAttribute('data-pf-name'), phone: b.getAttribute('data-pf-phone') });
+  });
+}
+
+async function pfOverdueCard() {
+  var host = document.querySelector('.portal-metrics');
+  if (!host || host.dataset.pfOverdueBusy === '1' || document.querySelector('[data-pf-overdue]')) return;
+  host.dataset.pfOverdueBusy = '1';
+  var c = await myClinic();
+  if (!c) { host.dataset.pfOverdueBusy = ''; return; }
+  var rows;
+  try { rows = await pfOverdue(c); } catch (e) { rows = null; }
+  if (!rows) { host.dataset.pfOverdueBusy = ''; return; }
+  var proto = host.querySelector('.portal-metric');
+  var card;
+  if (proto) {
+    card = proto.cloneNode(true);
+    var labels = card.querySelectorAll('span');
+    var value = card.querySelector('strong');
+    Array.prototype.forEach.call(labels, function (sp) {
+      if (!sp.className && String(sp.textContent || '').trim()) sp.textContent = 'متابعات متأخرة';
+    });
+    if (value) value.textContent = pfNum(rows.length);
+  } else {
+    card = document.createElement('div');
+    card.className = 'portal-metric';
+    card.innerHTML = '<div><span>متابعات متأخرة</span><strong>' + pfNum(rows.length) + '</strong></div>';
+  }
+  card.setAttribute('data-pf-overdue', '1');
+  card.setAttribute('role', 'button');
+  card.setAttribute('tabindex', '0');
+  card.setAttribute('aria-label', 'متابعات متأخرة، ' + pfNum(rows.length) + ' مريضًا. اضغط للقائمة.');
+  card.setAttribute('style', 'cursor:pointer');
+  card.addEventListener('click', function () { pfOverdueList(rows); });
+  card.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pfOverdueList(rows); } });
+  host.appendChild(card);
+}
+
 function pfQueueButtons() {
   var arts = document.querySelectorAll('.doctor-queue article[data-booking-id]');
   Array.prototype.forEach.call(arts, function (a) {
@@ -653,7 +751,7 @@ function pfQueueButtons() {
   });
 }
 
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
