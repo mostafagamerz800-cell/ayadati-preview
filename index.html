@@ -409,6 +409,26 @@ function pfDec(doc) {
   });
   return out;
 }
+/* The bottom bar is fixed, so every page has to end above it. Rather than a number guessed per
+   screen, measure the bar and pad the scroll container by its real height plus a little air. */
+function pfNavPad() {
+  var nav = document.querySelector('nav.aya-app-nav');
+  if (!nav) return;
+  var cs = null;
+  try { cs = getComputedStyle(nav); } catch (e) { return; }
+  if (cs.position !== 'fixed') { document.documentElement.style.setProperty('--pf-nav-pad', '0px'); return; }
+  var r = nav.getBoundingClientRect();
+  var pad = Math.max(0, Math.ceil(window.innerHeight - r.top) + 14);
+  if (!document.getElementById('pf-navpad-style')) {
+    var st = document.createElement('style');
+    st.id = 'pf-navpad-style';
+    st.textContent = '@media (max-width:919px){main,.portal-workspace,#settings-screen,.clinic-site,.clinic-container,.pilot-app main{padding-bottom:var(--pf-nav-pad,96px)!important}}';
+    document.head.appendChild(st);
+  }
+  document.documentElement.style.setProperty('--pf-nav-pad', pad + 'px');
+}
+window.addEventListener('resize', function () { try { pfNavPad(); } catch (e) {} });
+
 async function pfGetPublic(path) {
   var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
   var r = await fetch(url);
@@ -842,7 +862,7 @@ function pfQueueButtons() {
   });
 }
 
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
