@@ -181,7 +181,15 @@ service cloud.firestore {
                                'address', 'mapsUrl', 'status',
                                'ownerUid', 'createdAt', 'updatedAt', 'slotMinutes', 'openFrom', 'openTo',
                                'governorate', 'center', 'pricePiastres', 'monthKey', 'monthCount',
-                               'closedDays', 'reminderLeadMinutes'])
+                               'closedDays', 'reminderLeadMinutes',
+                               // verification: the doctor's own fields, and the admin's stamps
+                               'regNumber', 'regDocPath', 'clinicPhotoPath', 'doctorPhotoPath',
+                               'verificationStatus', 'verificationNote',
+                               'verified', 'verifiedBy', 'verifiedAt'])
+        && (!('regNumber' in d) || (d.regNumber is string && d.regNumber.size() <= 20))
+        && (!('verificationStatus' in d) || d.verificationStatus in ['none', 'pending', 'approved', 'rejected'])
+        && (!('verificationNote' in d) || (d.verificationNote is string && d.verificationNote.size() <= 200))
+        && (!('verified' in d) || d.verified is bool)
         // The weekdays the clinic is closed, 0 = Sunday. A list of distinct days, and never
         // the whole week: a clinic that is open no day cannot take a booking.
         && (!('closedDays' in d) || (d.closedDays is list && d.closedDays.size() < 7))
@@ -348,13 +356,42 @@ service cloud.firestore {
           || (signed() && ownerOf(c)
               && request.resource.data.ownerUid == resource.data.ownerUid
               && request.resource.data.createdAt == resource.data.createdAt
-              && request.resource.data.status == resource.data.status)
+              && request.resource.data.status == resource.data.status
+              // The doctor may set his own registration number and status while he waits for
+              // review, but only the admin may grant verification. A doctor cannot approve
+              // himself, and cannot erase who approved him.
+              && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'verifiedBy', 'verifiedAt']))
         )
         // A clinic that is not active cannot keep a public listing, so a suspension has to
         // take the directory entry with it in the same write.
         && (request.resource.data.status == 'active'
             || getAfter(/databases/$(database)/documents/clinicDirectory/$(c)) == null);
       allow delete: if false;
+    }
+
+    // ---------- a clinic's verification images ----------
+    // Kept in their own documents, base64, so reading a clinic never drags an image along and
+    // a clinic document stays small. The syndicate card is admin-only: it carries a national
+    // number and it is nobody else's business. The clinic and doctor photos are public once
+    // the clinic is approved, because they are how a patient recognises the place.
+    match /clinics/{c}/media/{docId} {
+      function publicPhoto() { return docId == 'clinicPhoto' || docId == 'doctorPhoto'; }
+      function approved() {
+        return exists(clinicPath(c)) && get(clinicPath(c)).data.get('verified', false) == true;
+      }
+      function shape(d) {
+        return d.keys().hasOnly(['data', 'mime', 'width', 'updatedAt'])
+          && d.keys().hasAll(['data', 'mime', 'width', 'updatedAt'])
+          && d.data is string && d.data.size() <= 360000
+          && d.mime in ['image/jpeg', 'image/png']
+          && d.width is int && d.width > 0 && d.width <= 2000
+          && d.updatedAt is int;
+      }
+      allow get: if (docId == 'regDoc' && isAdmin())
+        || (publicPhoto() && (approved() || (signed() && ownerOf(c))));
+      allow list: if isAdmin() || (signed() && ownerOf(c));
+      allow create, update: if signed() && ownerOf(c) && shape(request.resource.data);
+      allow delete: if signed() && ownerOf(c);
     }
 
     // A clinic's booking count for the month, in its own document so a patient never needs to
