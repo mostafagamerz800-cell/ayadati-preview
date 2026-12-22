@@ -153,6 +153,19 @@ check('dashboard', 'the metric digit draws as a digit, not a placeholder glyph',
   await ctx.close();
 }
 
+// ---- the feedback screen: formal Arabic, no Latin digits, and it really writes
+{
+  const { page } = await openPage(browser, 'phone', BASE, '/index.html?emu=1#/feedback');
+  await new Promise((r) => setTimeout(r, 2500));
+  const fbText = await page.evaluate(() => document.body.innerText);
+  await shot(page, OUT, 'feedback-screen');
+  check('feedback', 'the feedback screen renders', /رأيك في الموقع/.test(fbText), fbText.slice(0, 60).replace(/\n/g, ' '));
+  const fbl = await page.evaluate(LINT);
+  check('feedback', 'feedback: no dialect', fbl.dialect.length === 0, fbl.dialect.slice(0, 3).join(' ; '));
+  check('feedback', 'feedback: no Latin digits', fbl.latinDigits.length === 0, fbl.latinDigits.slice(0, 3).join(' ; '));
+  await page.close();
+}
+
 await browser.close();
 console.log('\nrequest failures:', JSON.stringify([...new Set(failed)], null, 1));
 const failed2 = results.filter((r) => !r.ok);

@@ -51,7 +51,7 @@ export async function shot(page, dir, name, full = false) {
 }
 
 export const LINT = () => {
-  const dialect = ['إيه', 'ازاي', 'إزاي', 'عايز', 'بتاع', 'كده', 'كدا', 'عشان', 'لسه', 'دلوقتي', 'بيدير', 'بيشتغل', 'مفيش', 'أوي', 'برضه', 'امتى', 'امتي', 'أيوه', 'مجاش', 'هيظهر', 'اتبعتت', 'تبعتلهم', 'ملوش'];
+  const dialect = ['إيه', 'ازاي', 'إزاي', 'عايز', 'بتاع', 'كده', 'كدا', 'عشان', 'لسه', 'دلوقتي', 'بيدير', 'بيشتغل', 'مفيش', 'أوي', 'برضه', 'امتى', 'امتي', 'أيوه', 'مجاش', 'هيظهر', 'اتبعتت', 'تبعتلهم', 'ملوش', 'ابعت', 'ابعتها', 'بيتبعت'];
   const out = { westernDigits: [], latinDigits: [], dialect: [], brandMisspelled: [], overflowX: 0, dir: document.documentElement.dir, title: document.title, visibleText: 0 };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const seen = new Set();
