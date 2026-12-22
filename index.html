@@ -409,6 +409,37 @@ function pfDec(doc) {
   });
   return out;
 }
+async function pfGetPublic(path) {
+  var url = pfBase() + '/' + path.split('/').map(encodeURIComponent).join('/') + (pfEmu() ? '' : '?key=' + PF_KEY);
+  var r = await fetch(url);
+  if (r.status === 404) return null;
+  if (!r.ok) return null;
+  return pfDec(await r.json());
+}
+/* The clinic's own photo, where a patient first sees the clinic: the uploaded image sits in
+   clinics/{c}/media/clinicPhoto and the rules make it readable once the clinic is verified.
+   The page used to draw the doctor's initials and never looked for the photo at all. */
+async function pfClinicPhoto() {
+  var m = (location.hash || '').match(/^#\/directory\/([^/?#]+)/);
+  if (!m) return;
+  var id = decodeURIComponent(m[1]);
+  var host = document.querySelector('.aya-avatar-large') || document.querySelector('.clinic-hero .aya-avatar');
+  if (!host || host.dataset.pfPhoto === id || host.dataset.pfPhotoBusy === '1') return;
+  host.dataset.pfPhotoBusy = '1';
+  var doc = null;
+  try { doc = await pfGetPublic('clinics/' + id + '/media/clinicPhoto'); } catch (e) {}
+  host.dataset.pfPhotoBusy = '';
+  if (!doc || !doc.data) return;
+  host.dataset.pfPhoto = id;
+  var img = document.createElement('img');
+  img.src = 'data:' + String(doc.mime || 'image/jpeg') + ';base64,' + String(doc.data);
+  img.alt = 'صورة العيادة';
+  img.setAttribute('style', 'width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block');
+  host.textContent = '';
+  host.appendChild(img);
+  host.setAttribute('style', (host.getAttribute('style') || '') + ';overflow:hidden;padding:0');
+}
+
 function pfDayKey(ms) { var d = new Date(ms); return '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
 function pfFuId(fileId, at) { return 'fu-' + fileId + '-' + pfDayKey(at); }
 async function pfDelete(path) {
@@ -859,7 +890,7 @@ function pfQueueButtons() {
   });
 }
 
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
