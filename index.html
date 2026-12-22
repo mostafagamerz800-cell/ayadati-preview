@@ -425,7 +425,8 @@ async function pfClinicPhoto() {
   var id = decodeURIComponent(m[1]);
   var av = document.querySelector('.aya-avatar-large') || document.querySelector('.clinic-hero .aya-avatar');
   if (!av) return;
-  var card = av.closest('.clinic-hero-card') || av.closest('.directory-hero') || av.parentElement;
+  var top = av.closest('.aya-profile-top') || av.parentElement;
+  var card = top && top.parentElement ? top.parentElement : null;
   if (!card || card.dataset.pfBanner === id || card.dataset.pfBannerBusy === '1') return;
   card.dataset.pfBannerBusy = '1';
   var doc = null;
@@ -439,7 +440,7 @@ async function pfClinicPhoto() {
   banner.src = src;
   banner.alt = 'صورة العيادة';
   banner.setAttribute('style', 'display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;margin:0 0 12px');
-  card.insertBefore(banner, card.firstChild);
+  card.insertBefore(banner, top);
   av.setAttribute('style', (av.getAttribute('style') || '') + ';display:none');
 }
 
