@@ -315,7 +315,7 @@ async function myClinic(){try{var u=ET.currentUser;if(!u)return ``;var s=await R
    ever public, and nothing about a patient leaves this screen. */
 var pfOpenState = { clinic: '', fileId: '', bookingId: '', name: '', phone: '', visits: [], exists: false, clinicName: '', doctorName: '', logo: '' };
 
-function pfAr(v) { try { if (window.__ar) return window.__ar(v); } catch (e) {} return String(v).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
+function pfAr(v) { var x = null; try { if (window.__ar) x = window.__ar(v); } catch (e) {} var s = (x == null ? String(v) : String(x)); return s.replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
 function pfNum(n) { return pfAr(String(n)); }
 function pfDay(ms) { try { return new Date(ms).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 function pfClock(ms) { try { return new Date(ms).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
@@ -333,6 +333,7 @@ function pfStyle() {
     '.pf-head h2{margin:0;font-size:1.05rem;font-weight:700;line-height:1.5}',
     '.pf-head .pf-sub{font-size:.8rem;color:#cfe0d6;margin:2px 0 0}',
     '.pf-x{flex:none;background:rgba(255,255,255,.12);color:#f7f4ee;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:.85rem;cursor:pointer}',
+    '.pf-rx-jump{flex:none;background:#f3d9a4;color:#3b2a10;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;margin-inline-start:auto}',
     '.pf-body{padding:14px 14px 28px;display:flex;flex-direction:column;gap:14px}',
     '.pf-card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 0 rgba(16,57,49,.06),0 1px 3px rgba(16,57,49,.05)}',
     '.pf-card h3{margin:0 0 10px;font-size:.95rem;color:#103931;display:flex;align-items:center;gap:8px}',
@@ -576,14 +577,14 @@ function pfRender() {
       (v.notes ? '<p class="pf-line"><em>ملاحظات الزيارة</em>' + pfEsc(v.notes) + '</p>' : '') +
       (v.rx ? '<p class="pf-line"><em>الروشتة</em>' + pfEsc(v.rx) + '</p>' : '') +
       (v.followUpDays ? '<p class="pf-line"><em>متابعة بعد</em>' + pfNum(v.followUpDays) + ' يومًا · ' + pfDay(v.at + v.followUpDays * 86400000) + '</p>' : '') +
-      '<div class="pf-actions"><button class="pf-btn primary" type="button" data-pf-print="' + i + '">طباعة الروشتة</button></div>' +
+      '<div class="pf-actions"><button class="pf-btn primary" type="button" data-pf-print="' + i + '">طباعة الروشتة</button>' + (v.rx ? '<button class="pf-btn" type="button" data-pf-share="' + i + '">مشاركة الروشتة</button>' : '') + '</div>' +
       '</article>';
   }).join('') : '<p class="pf-empty">لا توجد زيارات مكتوبة بعد. أول زيارة تكتبها هنا تفتح سجل المريض في هذه العيادة.</p>';
 
   veil.querySelector('.pf-sheet').innerHTML =
     '<header class="pf-head"><div class="pf-head-t"><h2>' + pfEsc(st.name || 'مريض') + '</h2>' +
     '<p class="pf-sub">' + pfEsc(st.clinicName || '') + (st.doctorName ? ' · ' + pfEsc(st.doctorName) : '') + '</p></div>' +
-    '<button class="pf-x" type="button">إغلاق</button></header>' +
+    '<button class="pf-rx-jump" type="button" id="pf-rx-jump">اكتب الروشتة</button><button class="pf-x" type="button">إغلاق</button></header>' +
     '<div class="pf-body">' +
       '<section class="pf-card"><h3>بطاقة المريض</h3><ul class="pf-facts">' +
         '<li>الاسم <b>' + pfEsc(st.name || '—') + '</b></li>' +
@@ -606,6 +607,14 @@ function pfRender() {
   veil.querySelector('#pf-print-blank').addEventListener('click', function () { pfPreview({ at: Date.now(), diagnosis: (document.getElementById('pf-dx') || {}).value || '', notes: (document.getElementById('pf-notes') || {}).value || '', rx: (document.getElementById('pf-rx') || {}).value || '' }); });
   Array.prototype.forEach.call(veil.querySelectorAll('[data-pf-print]'), function (b) {
     b.addEventListener('click', function () { var v = pfOpenState.visits[Number(b.getAttribute('data-pf-print'))]; if (v) pfPreview(v); });
+  });
+  Array.prototype.forEach.call(veil.querySelectorAll('[data-pf-share]'), function (b) {
+    b.addEventListener('click', function () { var v = pfOpenState.visits[Number(b.getAttribute('data-pf-share'))]; if (v) pfShareVisit(v); });
+  });
+  var jump = veil.querySelector('#pf-rx-jump');
+  if (jump) jump.addEventListener('click', function () {
+    var f = veil.querySelector('#pf-rx');
+    if (f) { try { f.scrollIntoView({ block: 'center' }); } catch (e) {} try { f.focus(); } catch (e) {} }
   });
 }
 
@@ -675,6 +684,28 @@ async function pfSave() {
   }
 }
 
+function pfShareText(v) {
+  var st = pfOpenState || {};
+  var out = [];
+  out.push('روشتة ' + (st.clinicName || 'العيادة') + (st.doctorName ? ' — ' + st.doctorName : ''));
+  out.push('المريض: ' + (st.name || '—'));
+  out.push('التاريخ: ' + pfDay(v.at));
+  if (v.diagnosis) out.push('التشخيص: ' + v.diagnosis);
+  if (v.rx) { out.push(''); out.push('الروشتة:'); out.push(String(v.rx)); }
+  out.push('');
+  out.push('عيادتي حالًا');
+  return out.join('\n');
+}
+function pfShareVisit(v) {
+  var text = pfShareText(v);
+  var title = 'روشتة ' + ((pfOpenState && pfOpenState.name) || '');
+  if (navigator.share) { navigator.share({ title: title, text: text }).catch(function () { pfShareFallback(text); }); return; }
+  pfShareFallback(text);
+}
+function pfShareFallback(text) {
+  try { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); return; } catch (e) {}
+  try { navigator.clipboard.writeText(text); } catch (e2) {}
+}
 function pfPreview(v) {
   var st = pfOpenState;
   pfStyle();
@@ -1184,7 +1215,9 @@ function cardRating(){
  var els=document.querySelectorAll(`[id^="stars-"]`);
  for(var i=0;i<els.length;i++){
   var el=els[i],t=String(el.textContent||``).trim();
-  if(t===`لا يوجد تقييم بعد`)el.textContent=`جديد`;
+  if(t===`لا يوجد تقييم بعد`){el.textContent=`جديد`;continue}
+  var mm=t.match(/^★\s*([^\s(]+)\s*\(([^)]+)\)$/);
+  if(mm)el.textContent=mm[1]+` من ٥ · `+mm[2]+` تقييمات`;
  }
 }
 function placeDegree(){
