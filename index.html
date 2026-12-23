@@ -879,16 +879,29 @@ function pfQueueButtons() {
 }
 
 function signupDegree(){
-  var nodes=document.querySelectorAll(`span,label,div`),lbl=null;
-  for(var i=0;i<nodes.length;i++){var t=String(nodes[i].textContent||``).trim();if(t===`اسم الدكتور`&&nodes[i].children.length===0){lbl=nodes[i].closest(`label`);if(lbl)break}}
-  if(!lbl)return;
-  var form=lbl.closest(`form`);if(!form)return;
+  var nodes=document.querySelectorAll(`span,label,div,p`),nameLbl=null,specEl=null;
+  for(var i=0;i<nodes.length;i++){
+    var t=String(nodes[i].textContent||``).trim();
+    if(nodes[i].children.length)continue;
+    if(!nameLbl&&t===`اسم الدكتور`)nameLbl=nodes[i];
+    if(!specEl&&t===`التخصص`)specEl=nodes[i];
+  }
+  if(!nameLbl)return;
+  var form=nameLbl.closest(`form`);if(!form)return;
   if(form.querySelector(`#aya-degree-signup`))return;
-  var wrap=document.createElement(`label`);wrap.className=lbl.className||``;
+  var wrap=document.createElement(`label`);wrap.className=nameLbl.className||``;
   var cap=document.createElement(`span`);cap.textContent=`الدرجة العلمية`;wrap.appendChild(cap);
   var inp=document.createElement(`input`);inp.id=`aya-degree-signup`;inp.maxLength=40;inp.autocomplete=`off`;inp.placeholder=`أخصائي باطنة`;wrap.appendChild(inp);
   var hint=document.createElement(`span`);hint.className=`field-hint`;hint.textContent=`اختيارية: تكتبها بنفسك، وتظهر بعد اسمك في الدليل.`;wrap.appendChild(hint);
-  lbl.parentNode.insertBefore(wrap,lbl.nextSibling);
+  var anchor=specEl?(specEl.closest(`label`)||specEl):null;
+  if(anchor&&anchor.parentNode&&form.contains(anchor)){
+    anchor.parentNode.insertBefore(wrap,anchor);
+  }else{
+    var node=nameLbl.nextElementSibling;
+    while(node&&!node.querySelector(`input`)&&node!==form.lastElementChild)node=node.nextElementSibling;
+    if(node&&node.querySelector(`input`))node.parentNode.insertBefore(wrap,node.nextSibling);
+    else nameLbl.parentNode.insertBefore(wrap,nameLbl.nextSibling);
+  }
   form.addEventListener(`submit`,function(){try{var v=String(inp.value||``).trim();if(v)sessionStorage.setItem(`ayaDegreePending`,v)}catch(e){}},true);
 }
 var ayaDegBusy=false;
@@ -921,7 +934,7 @@ async function degreeSync(){
     sessionStorage.removeItem(`ayaDegreePending`);
   }catch(e){}finally{ayaDegBusy=false}
 }
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); signupDegree(); degreeSync(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); signupDegree(); degreeSync(); cardPhoto(); cardRating(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
@@ -1127,6 +1140,42 @@ async function ratingsPanel(){
 }
 var ayaBioKey=``;
 var ayaBioText=``,ayaBioFor=``,ayaDegreeText=``;
+function cardPhotoFetch(clinicId){
+  var emu=location.search.indexOf(`emu=1`)>=0;
+  var base=emu?`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`:`https://firestore.googleapis.com/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`;
+  return fetch(base+`/clinics/`+encodeURIComponent(clinicId)+`/media/clinicPhoto`+(emu?``:`?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A`)).then(function(r){
+    if(!r.ok)return null;
+    return r.json();
+  }).then(function(j){
+    if(!j||!j.fields||!j.fields.data)return null;
+    var d=String(j.fields.data.stringValue||``);
+    var m=String((j.fields.mime||{}).stringValue||`image/jpeg`);
+    return d.indexOf(`data:`)===0?d:(`data:`+m+`;base64,`+d);
+  }).catch(function(){return null});
+}
+var pfCardPhoto={};
+async function cardPhoto(){
+  var cards=document.querySelectorAll(`.directory-card`);
+  for(var i=0;i<cards.length;i++){
+    var card=cards[i],av=card.querySelector(`.aya-avatar`);
+    if(!av||av.dataset.pfPhoto===`1`)continue;
+    var st=card.querySelector(`[id^="stars-"]`);
+    if(!st)continue;
+    var clinicId=st.id.slice(6).split(`__`)[0];
+    if(!clinicId)continue;
+    if(!pfCardPhoto[clinicId])pfCardPhoto[clinicId]=cardPhotoFetch(clinicId);
+    var src=null;
+    try{src=await pfCardPhoto[clinicId]}catch(e){src=null}
+    if(!src)continue;
+    av.dataset.pfPhoto=`1`;
+    av.style.backgroundImage=`url("`+src+`")`;
+    av.style.backgroundSize=`cover`;
+    av.style.backgroundPosition=`center`;
+    av.style.backgroundRepeat=`no-repeat`;
+    av.style.color=`transparent`;
+    av.style.overflow=`hidden`;
+  }
+}
 function cardRating(){
  var els=document.querySelectorAll(`[id^="stars-"]`);
  for(var i=0;i<els.length;i++){
@@ -1187,7 +1236,7 @@ async function bioPanel(){
  placeBio();
  placeDegree();
 }
-function tick(){build();adminBadge();ratingsPanel();bioPanel();cardRating()}
+function tick(){build();adminBadge();ratingsPanel();bioPanel();cardRating();cardPhoto()}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaVerifyT);window.__ayaVerifyT=setTimeout(tick,700)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
 try{Zi(ET,function(u){if(u&&!u.isAnonymous)setTimeout(tick,1200)})}catch(e){}
 })();
