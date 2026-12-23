@@ -333,6 +333,7 @@ function pfStyle() {
     '.pf-head h2{margin:0;font-size:1.05rem;font-weight:700;line-height:1.5}',
     '.pf-head .pf-sub{font-size:.8rem;color:#cfe0d6;margin:2px 0 0}',
     '.pf-x{flex:none;background:rgba(255,255,255,.12);color:#f7f4ee;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:.85rem;cursor:pointer}',
+    '.visit-star:hover{color:#c99a2e!important;transform:scale(1.08);transition:transform .12s ease,color .12s ease}',
     '.pf-rx-jump{flex:none;background:#f3d9a4;color:#3b2a10;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;margin-inline-start:auto}',
     '.pf-body{padding:14px 14px 28px;display:flex;flex-direction:column;gap:14px}',
     '.pf-card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 0 rgba(16,57,49,.06),0 1px 3px rgba(16,57,49,.05)}',
@@ -653,6 +654,15 @@ async function pfSave() {
     };
     if (fuDays) visitDoc.followUpDays = fuDays;
     await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, visitDoc);
+    if (rx) {
+      try {
+        await pfWrite('users/' + st.fileId + '/prescriptions/' + (st.bookingId || vid), {
+          id: (st.bookingId || vid), at: now, rx: rx, diagnosis: dx,
+          clinicId: st.clinic, clinicName: st.clinicName || '', doctorName: st.doctorName || '',
+          visitId: vid, patientUid: st.fileId, createdAt: now
+        });
+      } catch (e) {}
+    }
     var fNow = await pfGet('clinics/' + st.clinic + '/files/' + st.fileId);
     var prevFu = fNow ? Number(fNow.followUpAt || 0) : 0;
     if (fNow && (fuDays || prevFu)) {
@@ -684,6 +694,64 @@ async function pfSave() {
   }
 }
 
+function pfPatientPrint(r) {
+  var keep = pfOpenState;
+  var u = ET.currentUser || {};
+  pfOpenState = { clinicName: r.clinicName || '', doctorName: r.doctorName || '', name: u.displayName || '', visits: [], logo: '', logoMime: 'image/jpeg' };
+  try { pfPreview({ at: Number(r.at || 0), diagnosis: r.diagnosis || '', notes: '', rx: r.rx || '' }); } finally { pfOpenState = keep; }
+}
+function pfPatientShare(r) {
+  var t = [];
+  t.push('روشتة ' + (r.clinicName || 'العيادة') + (r.doctorName ? ' — ' + r.doctorName : ''));
+  t.push('التاريخ: ' + pfDay(Number(r.at || 0)));
+  if (r.diagnosis) t.push('التشخيص: ' + r.diagnosis);
+  t.push('');
+  t.push('الروشتة:');
+  t.push(String(r.rx || ''));
+  t.push('');
+  t.push('عيادتي حالًا');
+  var text = t.join('\n');
+  if (navigator.share) { navigator.share({ title: 'روشتة', text: text }).catch(function () { pfShareFallback(text); }); return; }
+  pfShareFallback(text);
+}
+async function pfPatientRx() {
+  var h = location.hash || '';
+  if (h.indexOf('#/patient') !== 0) {
+    var gone = document.getElementById('pf-patient-rx');
+    if (gone) gone.remove();
+    return;
+  }
+  var u = ET.currentUser; if (!u) return;
+  var host = document.getElementById('pf-patient-rx');
+  if (!host) {
+    var main = document.querySelector('main'); if (!main) return;
+    host = document.createElement('section');
+    host.id = 'pf-patient-rx';
+    host.style.cssText = 'margin:14px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid #e2e8e2';
+    host.innerHTML = '<h3 style="margin:0 0 8px;font-size:1rem;color:#103931">روشتاتي</h3><div id="pf-rx-list" style="font-size:.9rem;line-height:1.9;color:#3a4a45">جارٍ التحميل…</div>';
+    main.insertBefore(host, main.firstChild ? main.firstChild.nextSibling : null);
+  }
+  var list = document.getElementById('pf-rx-list');
+  if (!list || list.dataset.ready === '1') return;
+  var rows = await pfList('users/' + u.uid + '/prescriptions');
+  if (!rows.length) { list.textContent = 'لا توجد روشتات بعد. تظهر هنا بعد أن يكتبها الطبيب في زيارتك.'; list.dataset.ready = '1'; return; }
+  rows.sort(function (a, b) { return Number(b.at || 0) - Number(a.at || 0); });
+  list.innerHTML = rows.map(function (r, i) {
+    return '<div class="pf-visit" style="border-top:1px solid #eef1ee;padding:10px 0">' +
+      '<p class="pf-visit-head" style="margin:0 0 6px"><b>' + pfDay(Number(r.at || 0)) + '</b> <small style="color:#6b8078">' + pfEsc(r.clinicName || '') + (r.doctorName ? ' · ' + pfEsc(r.doctorName) : '') + '</small></p>' +
+      (r.diagnosis ? '<p class="pf-line" style="margin:4px 0"><em style="color:#6b8078">التشخيص</em> ' + pfEsc(r.diagnosis) + '</p>' : '') +
+      '<p class="pf-line" style="margin:4px 0"><em style="color:#6b8078">الروشتة</em> ' + pfEsc(r.rx) + '</p>' +
+      '<div class="pf-actions" style="display:flex;gap:8px;margin-top:8px"><button class="pf-btn primary" type="button" data-pf-rxp="' + i + '">طباعة</button><button class="pf-btn" type="button" data-pf-rxs="' + i + '">مشاركة</button></div>' +
+      '</div>';
+  }).join('');
+  list.dataset.ready = '1';
+  Array.prototype.forEach.call(list.querySelectorAll('[data-pf-rxp]'), function (b) {
+    b.addEventListener('click', function () { pfPatientPrint(rows[Number(b.getAttribute('data-pf-rxp'))]); });
+  });
+  Array.prototype.forEach.call(list.querySelectorAll('[data-pf-rxs]'), function (b) {
+    b.addEventListener('click', function () { pfPatientShare(rows[Number(b.getAttribute('data-pf-rxs'))]); });
+  });
+}
 function pfShareText(v) {
   var st = pfOpenState || {};
   var out = [];
@@ -969,7 +1037,7 @@ async function pfQueueButtons() {
     p.appendChild(btn);
   });
 }
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); pfNavGroups(); signupDegree(); degreeSync(); cardPhoto(); cardRating(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); pfNavGroups(); pfPatientRx(); signupDegree(); degreeSync(); cardPhoto(); cardRating(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
@@ -1211,6 +1279,46 @@ async function cardPhoto(){
     av.style.overflow=`hidden`;
   }
 }
+function starFix(){
+  var stars=document.querySelectorAll(`.visit-star`);
+  for(var i=0;i<stars.length;i++){
+    var b=stars[i],on=b.classList.contains(`is-on`);
+    var want=on?`★`:`☆`;
+    if(String(b.textContent||``).trim()!==want)b.textContent=want;
+    b.style.color=on?`#c99a2e`:`#a9bdb3`;
+    b.style.background=`transparent`;
+    b.style.border=`0`;
+    b.style.fontSize=`1.6rem`;
+    b.style.lineHeight=`1`;
+  }
+}
+function pfDigitsNum(v){var s=String(v||``).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))});var n=Number(s);return isFinite(n)?n:0}
+function cardScore(card){
+  var el=card.querySelector(`[id^="stars-"]`);
+  var t=el?String(el.textContent||``).trim():``;
+  var avg=0,n=0,m;
+  m=t.match(/^([٠-٩0-9]+)[.٫,]([٠-٩0-9]+)\s*من\s*٥\s*·\s*([٠-٩0-9]+)/);
+  if(m){avg=pfDigitsNum(m[1]+`.`+m[2]);n=pfDigitsNum(m[3])}
+  else{
+    m=t.match(/★\s*([٠-٩0-9.٫,]+)\s*\(([٠-٩0-9]+)\)/);
+    if(m){avg=pfDigitsNum(String(m[1]).replace(/[٫,]/g,`.`));n=pfDigitsNum(m[2])}
+  }
+  if(!n||!avg)return 0;
+  return (avg*n+3.8*5)/(n+5);
+}
+function cardSort(){
+  var grid=document.querySelector(`.clinic-grid`);
+  if(!grid)return;
+  var cards=Array.prototype.filter.call(grid.children,function(e){return e.classList&&e.classList.contains(`directory-card`)});
+  if(cards.length<2)return;
+  var rows=cards.map(function(c){return {c:c,s:cardScore(c)}});
+  if(!rows.some(function(r){return r.s>0}))return;
+  rows.sort(function(a,b){return b.s-a.s});
+  var changed=false;
+  rows.forEach(function(r,i){if(grid.children[i]!==r.c)changed=true});
+  if(!changed)return;
+  rows.forEach(function(r){grid.appendChild(r.c)});
+}
 function cardRating(){
  var els=document.querySelectorAll(`[id^="stars-"]`);
  for(var i=0;i<els.length;i++){
@@ -1273,7 +1381,7 @@ async function bioPanel(){
  placeBio();
  placeDegree();
 }
-function tick(){build();adminBadge();ratingsPanel();bioPanel();cardRating();cardPhoto()}
+function tick(){build();adminBadge();ratingsPanel();bioPanel();cardRating();cardPhoto();cardSort();starFix()}
 try{var mo=new MutationObserver(function(){clearTimeout(window.__ayaVerifyT);window.__ayaVerifyT=setTimeout(tick,700)});mo.observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}
 try{Zi(ET,function(u){if(u&&!u.isAnonymous)setTimeout(tick,1200)})}catch(e){}
 })();
