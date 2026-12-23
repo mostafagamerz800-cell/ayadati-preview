@@ -446,7 +446,7 @@ function pfNavGroups() {
   if (document.getElementById('pf-navgroup-style')) return;
   var st = document.createElement('style');
   st.id = 'pf-navgroup-style';
-  st.textContent = '@media (max-width:919px){nav.aya-app-nav .aya-nav-group{display:none!important}}';
+  st.textContent = '@media (max-width:919px){nav.aya-app-nav .aya-nav-group{display:none!important}nav.aya-app-nav .aya-nav-main{display:flex!important;justify-content:space-between!important;gap:0!important;width:100%}nav.aya-app-nav .aya-nav-main>*:not(.aya-nav-group){flex:1 1 0;min-width:0}}';
   document.head.appendChild(st);
 }
 function pfNavPad() {
