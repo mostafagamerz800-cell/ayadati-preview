@@ -314,8 +314,10 @@ service cloud.firestore {
             && d.doctorName is string && d.doctorName.size() <= 120
             && d.visitId is string && d.visitId.size() <= 80;
         }
-        allow get, list: if signed()
-          && (request.auth.uid == uid || isAdmin() || staff(resource.data.clinicId));
+        // A patient reads their own rows. Kept as its own statement because a list rule that
+        // reads resource.data cannot satisfy the patient's own collection query.
+        allow get, list: if signed() && request.auth.uid == uid;
+        allow get, list: if isAdmin() || (signed() && staff(resource.data.clinicId));
         allow create: if signed() && rxShape(request.resource.data)
           && staff(request.resource.data.clinicId);
         allow update, delete: if isAdmin();
