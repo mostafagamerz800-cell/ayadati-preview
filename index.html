@@ -815,11 +815,9 @@ function pfRevHost() {
   return mains[0] || null;
 }
 function pfRevPlace(host, sec) {
-  var sections = host.querySelectorAll('section');
-  var last = sections.length ? sections[sections.length - 1] : null;
-  if (last && last.parentNode === host && last.nextSibling) host.insertBefore(sec, last.nextSibling);
-  else if (last && last.parentNode === host) host.appendChild(sec);
-  else host.appendChild(sec);
+  // Always the last block of the landing: under the directory and the rest of the content,
+  // never the first thing a visitor sees.
+  host.appendChild(sec);
 }
 function pfRevCard(r, i) {
   return '<article class="pf-rev-card" data-pf-rev-card data-at="' + Number(r.at || 0) + '">' +
@@ -985,6 +983,7 @@ function pfSiteReviewsAgain() {
 }
 try {
   var pfRevBoot = function () { try { pfSiteReviews(); } catch (e) {} };
+  setInterval(function () { if ((location.hash || '') === '#/' || location.hash === '') { try { pfSiteReviews(); } catch (e) {} } }, 4000);
   if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(pfRevBoot, 800);
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(pfRevBoot, 800); });
   window.addEventListener('hashchange', function () { setTimeout(pfRevBoot, 400); });
