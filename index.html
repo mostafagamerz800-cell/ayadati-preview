@@ -773,7 +773,7 @@ function pfRevRender(host, rows) {
     return;
   }
   list.innerHTML = good.slice(0, 8).map(function (r, i) {
-    return '<article style="min-width:78%;scroll-snap-align:start;background:#fff;border:1px solid #e6ece6;border-radius:16px;padding:12px 14px;opacity:0;transform:translateY(10px);animation:pfRevIn .5s ease forwards;animation-delay:' + (i * 90) + 'ms">' +
+    return '<article style="min-width:100%;scroll-snap-align:start;background:#fff;border:1px solid #e6ece6;border-radius:16px;padding:12px 14px;opacity:0;transform:translateY(10px);animation:pfRevIn .5s ease forwards;animation-delay:' + (i * 90) + 'ms">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' + pfRevStars(Number(r.rating) || 0) +
       '<small style="color:#6b8078;font-size:.75rem">' + pfEsc(pfRevName(r.name)) + '</small></div>' +
       '<p style="margin:8px 0 0;font-size:.9rem;line-height:1.8;color:#2f3f39">' + pfEsc(String(r.comment).slice(0, 300)) + '</p></article>';
@@ -798,7 +798,7 @@ async function pfSiteReviews() {
     '</div>' +
     '<input id="pf-rev-name" maxlength="40" placeholder="اسمك (اختياري)" style="padding:10px 12px;border-radius:12px;border:1px solid #dbe4dc;font:inherit">' +
     '<textarea id="pf-rev-text" maxlength="600" rows="3" placeholder="ما أعجبك أو ما أزعجك" style="padding:10px 12px;border-radius:12px;border:1px solid #dbe4dc;font:inherit;resize:vertical"></textarea>' +
-    '<div style="display:flex;gap:8px;align-items:center"><button type="submit" class="pf-btn primary">أرسل رأيك</button><small id="pf-rev-msg" style="color:#6b8078;font-size:.8rem"></small></div>' +
+    '<div style="display:flex;gap:8px;align-items:center"><button type="submit" style="padding:10px 18px;border-radius:12px;border:0;background:#103931;color:#fff;font:inherit;font-weight:600">أرسل رأيك</button><small id="pf-rev-msg" style="color:#6b8078;font-size:.8rem"></small></div>' +
     '</form>';
   host.appendChild(sec);
   var pick = 0;
