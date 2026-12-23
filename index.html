@@ -740,67 +740,99 @@ function pfRevStars(n) {
 function pfRevName(t) {
   var s = String(t || '').trim();
   if (!s) return '\u0632\u0627\u0626\u0631';
-  var first = s.split(/\s+/)[0];
-  return first.slice(0, 20);
+  return s.split(/\s+/)[0].slice(0, 20);
 }
-async function pfRevFetch() {
-  var url = pfBase() + ':runQuery' + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
-  var r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'siteReviews' }], limit: 24 } })
+function pfRevFetch() {
+  return new Promise(function (resolve) {
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) { ctl = null; }
+    var timer = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} resolve(null); }, 5000);
+    var url = pfBase() + ':runQuery' + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'siteReviews' }], limit: 24 } }),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      if (!r.ok) { clearTimeout(timer); resolve(null); return null; }
+      return r.json();
+    }).then(function (j) {
+      clearTimeout(timer);
+      if (!Array.isArray(j)) { resolve(null); return; }
+      resolve(j.map(function (row) { return row && row.document ? pfDec(row.document) : null; }).filter(function (x) { return !!x; }));
+    }).catch(function () { clearTimeout(timer); resolve(null); });
   });
-  if (!r.ok) return null;
-  var j = await r.json();
-  if (!Array.isArray(j)) return null;
-  return j.map(function (row) { return row && row.document ? pfDec(row.document) : null; }).filter(function (x) { return !!x; });
 }
 function pfRevHost() {
   var h = location.hash || '';
-  var marketing = document.querySelector('a.marketing-cta');
-  if (h && h !== '#/' && h !== '#') return null;
+  if (h !== '#/' && h !== '') return null;
+  if (!document.querySelector('a.marketing-cta')) return null;
   var mains = Array.prototype.filter.call(document.querySelectorAll('main'), function (m) { return m.offsetParent !== null && m.getBoundingClientRect().height > 200; });
   mains.sort(function (a, b) { return b.getBoundingClientRect().height - a.getBoundingClientRect().height; });
-  return mains[0] || document.querySelector('main');
+  return mains[0] || null;
+}
+function pfRevPlace(host, sec) {
+  var sections = host.querySelectorAll('section');
+  var last = sections.length ? sections[sections.length - 1] : null;
+  if (last && last.parentNode === host && last.nextSibling) host.insertBefore(sec, last.nextSibling);
+  else if (last && last.parentNode === host) host.appendChild(sec);
+  else host.appendChild(sec);
 }
 function pfRevRender(host, rows) {
   var list = document.getElementById('pf-rev-list');
   if (!list) return;
   var good = (rows || []).filter(function (r) { return Number(r.rating) >= 1 && String(r.comment || '').trim(); });
   good.sort(function (a, b) { return Number(b.at || 0) - Number(a.at || 0); });
-  if (!good.length) {
-    list.innerHTML = '<p style="margin:0;padding:12px 14px;border-radius:12px;background:#f4f7f4;color:#4a5d56;font-size:.9rem">لا توجد آراء منشورة بعد. كن أول من يكتب رأيه.</p>';
-    return;
-  }
+  if (!good.length) { list.innerHTML = ''; return; }
   list.innerHTML = good.slice(0, 8).map(function (r, i) {
-    return '<article style="min-width:100%;scroll-snap-align:start;background:#fff;border:1px solid #e6ece6;border-radius:16px;padding:12px 14px;opacity:0;transform:translateY(10px);animation:pfRevIn .5s ease forwards;animation-delay:' + (i * 90) + 'ms">' +
+    return '<article style="min-width:100%;scroll-snap-align:start;background:#fff;border:1px solid #e6ece6;border-radius:16px;padding:12px 14px;animation-delay:' + (i * 90) + 'ms" data-pf-rev-card>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' + pfRevStars(Number(r.rating) || 0) +
       '<small style="color:#6b8078;font-size:.75rem">' + pfEsc(pfRevName(r.name)) + '</small></div>' +
       '<p style="margin:8px 0 0;font-size:.9rem;line-height:1.8;color:#2f3f39">' + pfEsc(String(r.comment).slice(0, 300)) + '</p></article>';
   }).join('');
+  pfRevAnimate(list);
 }
-async function pfSiteReviews() {
+function pfRevAnimate(list) {
+  var cards = list.querySelectorAll('[data-pf-rev-card]');
+  var reduce = false;
+  try { reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+  var show = function (c) { c.style.opacity = '1'; c.style.transform = 'none'; };
+  if (reduce) { Array.prototype.forEach.call(cards, show); return; }
+  Array.prototype.forEach.call(cards, function (c) { c.style.opacity = '0'; c.style.transform = 'translateY(10px)'; c.style.transition = 'opacity .45s ease, transform .45s ease'; });
+  var done = false;
+  var run = function () {
+    if (done) return;
+    done = true;
+    Array.prototype.forEach.call(cards, function (c, i) { setTimeout(function () { show(c); }, i * 90); });
+  };
+  if (!('IntersectionObserver' in window)) { run(); return; }
+  var io = new IntersectionObserver(function (entries) {
+    for (var i = 0; i < entries.length; i++) { if (entries[i].isIntersecting) { io.disconnect(); run(); return; } }
+  }, { threshold: 0.15 });
+  io.observe(list);
+  setTimeout(function () { try { io.disconnect(); } catch (e) {} run(); }, 4000);
+}
+function pfSiteReviews() {
   var host = pfRevHost();
   var existing = document.getElementById('pf-site-reviews');
   if (!host) { if (existing) existing.remove(); return; }
-  if (existing && host.contains(existing)) return;
-  if (existing) existing.remove();
+  if (existing) return;
   var sec = document.createElement('section');
   sec.id = 'pf-site-reviews';
   sec.style.cssText = 'margin:18px 14px 26px;padding:16px;border-radius:20px;background:#f7faf7;border:1px solid #e3eae3';
-  sec.innerHTML = '<style>@keyframes pfRevIn{to{opacity:1;transform:none}}</style>' +
+  sec.innerHTML =
     '<h2 style="margin:0 0 4px;font-size:1.1rem;color:#103931">آراء العملاء فينا</h2>' +
     '<p style="margin:0 0 12px;font-size:.82rem;color:#6b8078">ما يقوله من استخدم عيادتي حالًا. الاسم الأول فقط، بلا بريد ولا رقم.</p>' +
-    '<div id="pf-rev-list" style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch">جارٍ التحميل…</div>' +
+    '<div id="pf-rev-list" style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch"></div>' +
     '<form id="pf-rev-form" style="margin-top:14px;display:grid;gap:8px">' +
     '<div id="pf-rev-stars" style="display:flex;gap:6px">' +
-    [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="pf-btn" data-pf-rev="' + n + '" style="font-size:1.5rem;line-height:1;background:transparent;border:0;color:#c9d3cc;padding:0 2px">\u2606</button>'; }).join('') +
+    [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-pf-rev="' + n + '" style="font-size:1.5rem;line-height:1;background:transparent;border:0;color:#c9d3cc;padding:0 2px">\u2606</button>'; }).join('') +
     '</div>' +
     '<input id="pf-rev-name" maxlength="40" placeholder="اسمك (اختياري)" style="padding:10px 12px;border-radius:12px;border:1px solid #dbe4dc;font:inherit">' +
     '<textarea id="pf-rev-text" maxlength="600" rows="3" placeholder="ما أعجبك أو ما أزعجك" style="padding:10px 12px;border-radius:12px;border:1px solid #dbe4dc;font:inherit;resize:vertical"></textarea>' +
     '<div style="display:flex;gap:8px;align-items:center"><button type="submit" style="padding:10px 18px;border-radius:12px;border:0;background:#103931;color:#fff;font:inherit;font-weight:600">أرسل رأيك</button><small id="pf-rev-msg" style="color:#6b8078;font-size:.8rem"></small></div>' +
     '</form>';
-  host.appendChild(sec);
+  pfRevPlace(host, sec);
   var pick = 0;
   var stars = sec.querySelectorAll('[data-pf-rev]');
   var paint = function () {
@@ -813,41 +845,42 @@ async function pfSiteReviews() {
   Array.prototype.forEach.call(stars, function (b) {
     b.addEventListener('click', function () { pick = Number(b.getAttribute('data-pf-rev')); paint(); });
   });
-  sec.querySelector('#pf-rev-form').addEventListener('submit', async function (ev) {
+  sec.querySelector('#pf-rev-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var msg = sec.querySelector('#pf-rev-msg');
     var text = String(sec.querySelector('#pf-rev-text').value || '').trim();
     if (!pick && !text) { msg.textContent = 'اختر نجمة أو اكتب سطرًا.'; return; }
     msg.textContent = 'جارٍ الإرسال…';
-    var u = ET.currentUser;
-    var row = {
-      rating: pick || 0,
-      comment: text.slice(0, 600),
-      name: pfRevName(sec.querySelector('#pf-rev-name').value),
-      at: Date.now(),
-      uid: u ? u.uid : ''
-    };
-    try {
-      var tk = null;
-      try { tk = await pfToken(); } catch (e) { tk = null; }
-      var id = (u ? u.uid : 'guest') + '_' + Date.now().toString(36);
-      var headers = { 'Content-Type': 'application/json' };
-      if (tk) headers.Authorization = 'Bearer ' + tk;
-      var url = pfBase() + '/siteReviews/' + encodeURIComponent(id) + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
-      var r = await fetch(url, { method: 'PATCH', headers: headers, body: JSON.stringify({ fields: pfEnc(row) }) });
-      if (!r.ok) throw new Error('failed');
-      msg.textContent = 'وصلنا رأيك، شكرًا.';
-      sec.querySelector('#pf-rev-text').value = '';
-      sec.querySelector('#pf-rev-name').value = '';
-      pick = 0; paint();
-      pfRevRender(host, await pfRevFetch());
-    } catch (e) {
-      msg.textContent = 'لم يُرسل. حاول مرة أخرى.';
-    }
+    (async function () {
+      var u = ET.currentUser;
+      var row = { rating: pick || 0, comment: text.slice(0, 600), name: pfRevName(sec.querySelector('#pf-rev-name').value), at: Date.now(), uid: u ? u.uid : '' };
+      try {
+        var tk = null;
+        try { tk = await pfToken(); } catch (e) { tk = null; }
+        var id = (u ? u.uid : 'guest') + '_' + Date.now().toString(36);
+        var headers = { 'Content-Type': 'application/json' };
+        if (tk) headers.Authorization = 'Bearer ' + tk;
+        var url = pfBase() + '/siteReviews/' + encodeURIComponent(id) + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+        var r = await fetch(url, { method: 'PATCH', headers: headers, body: JSON.stringify({ fields: pfEnc(row) }) });
+        if (!r.ok) throw new Error('failed');
+        msg.textContent = 'وصلنا رأيك، شكرًا.';
+        sec.querySelector('#pf-rev-text').value = '';
+        sec.querySelector('#pf-rev-name').value = '';
+        pick = 0; paint();
+        pfRevRender(host, await pfRevFetch());
+      } catch (e) {
+        msg.textContent = 'لم يُرسل. حاول مرة أخرى.';
+      }
+    })();
   });
-  pfRevRender(host, await pfRevFetch());
+  pfRevFetch().then(function (rows) { pfRevRender(host, rows); });
 }
-try { setInterval(function () { try { pfSiteReviews(); } catch (e) {} }, 1500); } catch (e) {}
+try {
+  var pfRevBoot = function () { try { pfSiteReviews(); } catch (e) {} };
+  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(pfRevBoot, 800);
+  else document.addEventListener('DOMContentLoaded', function () { setTimeout(pfRevBoot, 800); });
+  window.addEventListener('hashchange', function () { setTimeout(pfRevBoot, 400); });
+} catch (e) {}
 
 async function pfPatientRx() {
   var h = location.hash || '';
