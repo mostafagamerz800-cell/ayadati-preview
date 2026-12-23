@@ -847,6 +847,7 @@ async function pfSiteReviews() {
   });
   pfRevRender(host, await pfRevFetch());
 }
+try { setInterval(function () { try { pfSiteReviews(); } catch (e) {} }, 1500); } catch (e) {}
 
 async function pfPatientRx() {
   var h = location.hash || '';
