@@ -259,3 +259,102 @@ function setupPushTrigger() {
   });
   ScriptApp.newTrigger('pushReminders').timeBased().everyMinutes(10).create();
 }
+
+// ── Clinic messages ───────────────────────────────────────────────────────
+// Added beside the two passes above and sharing their helpers; neither pass changes.
+// A patient's message writes one row into alerts/{threadId}_{createdAt} with kind 'message'.
+// This pass reads those rows, finds the clinic's staff devices, and sends one generic push:
+// the clinic name and nothing about the patient or the words. Then it marks the row handled,
+// so the same message is never pushed twice.
+function pushMessages() {
+  var props = pushProps_();
+  var clinic = props.getProperty('PUSH_CLINIC') || '';
+  if (!clinic) { throw new Error('PUSH_CLINIC is not set'); }
+  var token = pushToken_();
+
+  var clinicDoc = pushGet_('clinics/' + clinic, token);
+  var name = (clinicDoc && clinicDoc.fields && clinicDoc.fields.name && clinicDoc.fields.name.stringValue) || 'عيادتك';
+
+  var r = UrlFetchApp.fetch(pushBase_() + ':runQuery', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token },
+    payload: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'alerts' }],
+      where: { compositeFilter: { op: 'AND', filters: [
+        { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'new' } } },
+        { fieldFilter: { field: { fieldPath: 'kind' }, op: 'EQUAL', value: { stringValue: 'message' } } }
+      ] } },
+      limit: 25 } })
+  });
+  if (r.getResponseCode() !== 200) { throw new Error('alerts query failed: ' + r.getResponseCode()); }
+  var rows = JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    var f = x.document.fields || {};
+    return {
+      id: x.document.name.split('/').pop(),
+      clinicId: (f.clinicId || {}).stringValue || '',
+      threadId: (f.threadId || {}).stringValue || '',
+      createdAt: Number((f.createdAt || {}).integerValue || 0)
+    };
+  }).filter(function (row) { return row.clinicId === clinic; });
+
+  var out = { ok: true, sent: 0, failed: 0, gone: 0, error: '' };
+  if (!rows.length) { Logger.log('pushMessages: nothing new'); return out; }
+
+  var staff = [];
+  try {
+    var members = UrlFetchApp.fetch(pushBase_() + '/clinics/' + clinic + '/members?pageSize=50', {
+      headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true
+    });
+    if (members.getResponseCode() === 200) {
+      var list = JSON.parse(members.getContentText()).documents || [];
+      list.forEach(function (d) { staff.push(d.name.split('/').pop()); });
+    }
+  } catch (e) { out.error = String(e.message || e).slice(0, 120); }
+
+  rows.forEach(function (row) {
+    var sentAny = false;
+    staff.forEach(function (uid) {
+      try {
+        var index = pushGet_('devices/' + uid, token);
+        var ids = (index && index.fields && index.fields.ids && index.fields.ids.mapValue && index.fields.ids.mapValue.fields) || {};
+        Object.keys(ids).forEach(function (id) {
+          var t = pushGet_('devices/' + uid + '/tokens/' + id, token);
+          var raw = t && t.fields && t.fields.token && t.fields.token.stringValue;
+          if (!raw) { return; }
+          var sub;
+          try { sub = JSON.parse(raw); } catch (e) { return; }
+          var res = pushSend_(sub, {
+            title: 'رسالة جديدة في ' + name,
+            body: 'وصلك سؤال جديد من مريض. افتح المحادثة للرد.',
+            url: PUSH_APP + '?v=push#/messages?clinic=' + encodeURIComponent(clinic),
+            tag: 'msg-' + row.id,
+            bookingId: '',
+            kind: 'message'
+          });
+          if (res.ok) { out.sent++; sentAny = true; }
+          else if (res.error === 'gone') { out.gone++; }
+          else { out.failed++; out.error = res.error || ('http ' + res.status); }
+        });
+      } catch (e) { out.failed++; out.error = String(e.message || e).slice(0, 120); }
+    });
+
+    var mask = 'updateMask.fieldPaths=status&updateMask.fieldPaths=handledAt';
+    UrlFetchApp.fetch(pushBase_() + '/alerts/' + encodeURIComponent(row.id) + '?' + mask, {
+      method: 'patch', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + token },
+      payload: JSON.stringify({ fields: { status: { stringValue: sentAny ? 'sent' : 'skipped' }, handledAt: { integerValue: String(Date.now()) } } })
+    });
+  });
+
+  out.ok = out.failed === 0;
+  Logger.log('pushMessages: ' + JSON.stringify(out));
+  return out;
+}
+
+// One trigger for the message pass, beside the reminder trigger. Run once by hand.
+function setupMessageTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'pushMessages') { ScriptApp.deleteTrigger(t); }
+  });
+  ScriptApp.newTrigger('pushMessages').timeBased().everyMinutes(10).create();
+}
