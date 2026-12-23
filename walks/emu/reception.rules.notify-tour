@@ -296,6 +296,31 @@ service cloud.firestore {
           && request.resource.data.identifier is string && request.resource.data.identifier.size() <= 120;
         allow update, delete: if false;
       }
+      // ---------- the patient's own prescriptions ----------
+      // Written by the doctor when a visit is saved: one row per booking, named after the
+      // booking. The patient reads only rows under their own uid; the clinic's staff read the
+      // rows of their own clinic. Nothing else can change them.
+      match /prescriptions/{rxId} {
+        function rxShape(d) {
+          return d.keys().hasOnly(['id', 'at', 'rx', 'diagnosis', 'clinicId', 'clinicName',
+                                   'doctorName', 'visitId', 'patientUid', 'createdAt'])
+            && d.id == rxId
+            && d.patientUid == uid
+            && d.at is int
+            && d.rx is string && d.rx.size() > 0 && d.rx.size() <= 4000
+            && d.diagnosis is string && d.diagnosis.size() <= 2000
+            && d.clinicId is string && d.clinicId.size() <= 60
+            && d.clinicName is string && d.clinicName.size() <= 120
+            && d.doctorName is string && d.doctorName.size() <= 120
+            && d.visitId is string && d.visitId.size() <= 80;
+        }
+        allow get, list: if signed()
+          && (request.auth.uid == uid || isAdmin() || staff(resource.data.clinicId));
+        allow create: if signed() && rxShape(request.resource.data)
+          && staff(request.resource.data.clinicId);
+        allow update, delete: if isAdmin();
+      }
+
 
       // What this account has already seen of the first-run tour. One row per tour, written
       // by the account itself when it finishes or skips, so a second device does not replay it.
