@@ -1924,6 +1924,8 @@ let Ie=async()=>{if(C){if(Ae(``),!De)Ae(S?`اختر الطبيب أولاً.`:`P
 let[n,r]=(0,SI.useState)(null),i=t===`doctor`||t===`receptionist`;
 (0,SI.useEffect)(()=>{if(!i)return;let a=e||DD();if(!a)return;let o=!0,load=async()=>{try{let c=await fD(a);if(!o||!c)return;let m={regDoc:!1,photo:!1};try{let q=await Vw(Qp(V,`clinics/${a}/media`));q.forEach(d=>{let k=String(d.id);if(/^reg/i.test(k))m.regDoc=!0;if(/photo|clinic/i.test(k))m.photo=!0})}catch{}if(o)r({...c,media:m})}catch{}};load();window.addEventListener(`aya:verification-updated`,load);return()=>{o=!1;window.removeEventListener(`aya:verification-updated`,load)}},[i,e]);
 if(!n)return null;
+var pfRbHash=String(location.hash||``);
+if(!/^#\/(doctor|dashboard|clinic\/|reception|files|billing|accounting)/.test(pfRbHash))return null;
 let approved=n.verified===!0||n.verificationStatus===`approved`;
 if(approved&&n.status===`active`)return null;
 let dot=(0,CI.jsx)(`span`,{className:`review-banner-dot`,"aria-hidden":`true`});
