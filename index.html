@@ -714,6 +714,15 @@ function pfPatientShare(r) {
   if (navigator.share) { navigator.share({ title: 'روشتة', text: text }).catch(function () { pfShareFallback(text); }); return; }
   pfShareFallback(text);
 }
+function pfRxLines(rx) {
+  var parts = String(rx || '').split(/\n|\s\/\s|\s*\u2022\s*/).map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+  if (!parts.length) return '';
+  var mark = function (i) { return '\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(i % 9) + '. '; };
+  if (parts.length === 1) return '<p style="margin:2px 0 0">' + pfEsc(parts[0]) + '</p>';
+  return '<div style="margin:2px 0 0">' + parts.map(function (x, i) {
+    return '<p style="margin:0 0 6px"><b style="color:#6b8078">' + mark(i) + '</b>' + pfEsc(x) + '</p>';
+  }).join('') + '</div>';
+}
 async function pfPatientRx() {
   var h = location.hash || '';
   if (h.indexOf('#/patient') !== 0) {
@@ -724,23 +733,32 @@ async function pfPatientRx() {
   var u = ET.currentUser; if (!u) return;
   var host = document.getElementById('pf-patient-rx');
   if (!host) {
-    var main = document.querySelector('main'); if (!main) return;
+    var mains = Array.prototype.filter.call(document.querySelectorAll('main'), function (m) { return m.offsetParent !== null && m.getBoundingClientRect().height > 200; });
+    mains.sort(function (a, b) { return b.getBoundingClientRect().height - a.getBoundingClientRect().height; });
+    var main = mains[0] || document.querySelector('main'); if (!main) return;
     host = document.createElement('section');
     host.id = 'pf-patient-rx';
     host.style.cssText = 'margin:14px;padding:14px 16px;border-radius:16px;background:#fff;border:1px solid #e2e8e2';
-    host.innerHTML = '<h3 style="margin:0 0 8px;font-size:1rem;color:#103931">روشتاتي</h3><div id="pf-rx-list" style="font-size:.9rem;line-height:1.9;color:#3a4a45">جارٍ التحميل…</div>';
-    main.insertBefore(host, main.firstChild ? main.firstChild.nextSibling : null);
+    host.innerHTML = '<h3 style="margin:0 0 2px;font-size:1.05rem;color:#103931">روشتاتي</h3><p style="margin:0 0 10px;font-size:.82rem;color:#6b8078">الروشتات التي كتبها الطبيب في زياراتك.</p><div id="pf-rx-list" style="font-size:.9rem;line-height:1.9;color:#3a4a45">جارٍ التحميل…</div>';
+    main.appendChild(host);
+  }
+  if (host.dataset.uid !== u.uid) {
+    host.dataset.uid = u.uid;
+    var fresh = document.getElementById('pf-rx-list');
+    if (fresh) { fresh.dataset.ready = ''; fresh.textContent = 'جارٍ التحميل…'; }
   }
   var list = document.getElementById('pf-rx-list');
   if (!list || list.dataset.ready === '1') return;
+  if (u.isAnonymous) { list.innerHTML = '<p style="margin:0;padding:10px 12px;border-radius:12px;background:#f4f7f4;color:#4a5d56">سجّل الدخول بحسابك لتظهر روشتاتك هنا.</p>'; list.dataset.ready = '1'; return; }
   var rows = await pfList('users/' + u.uid + '/prescriptions');
-  if (!rows.length) { list.textContent = 'لا توجد روشتات بعد. تظهر هنا بعد أن يكتبها الطبيب في زيارتك.'; list.dataset.ready = '1'; return; }
+  if (!rows.length) { list.innerHTML = '<p style="margin:0;padding:10px 12px;border-radius:12px;background:#f4f7f4;color:#4a5d56">لا توجد روشتات بعد. تظهر هنا بعد أول زيارة يكتب فيها الطبيب الروشتة.</p>'; list.dataset.ready = '1'; return; }
   rows.sort(function (a, b) { return Number(b.at || 0) - Number(a.at || 0); });
   list.innerHTML = rows.map(function (r, i) {
     return '<div class="pf-visit" style="border-top:1px solid #eef1ee;padding:10px 0">' +
       '<p class="pf-visit-head" style="margin:0 0 6px"><b>' + pfDay(Number(r.at || 0)) + '</b> <small style="color:#6b8078">' + pfEsc(r.clinicName || '') + (r.doctorName ? ' · ' + pfEsc(r.doctorName) : '') + '</small></p>' +
       (r.diagnosis ? '<p class="pf-line" style="margin:4px 0"><em style="color:#6b8078">التشخيص</em> ' + pfEsc(r.diagnosis) + '</p>' : '') +
-      '<p class="pf-line" style="margin:4px 0"><em style="color:#6b8078">الروشتة</em> ' + pfEsc(r.rx) + '</p>' +
+      '<p class="pf-line" style="margin:4px 0"><em style="color:#6b8078">الروشتة</em></p>' +
+      pfRxLines(r.rx) +
       '<div class="pf-actions" style="display:flex;gap:8px;margin-top:8px"><button class="pf-btn primary" type="button" data-pf-rxp="' + i + '">طباعة</button><button class="pf-btn" type="button" data-pf-rxs="' + i + '">مشاركة</button></div>' +
       '</div>';
   }).join('');
