@@ -421,11 +421,19 @@ async function pfGet(path) {
 async function pfList(path) {
   try {
     var tk = await pfToken();
-    var url = pfBase() + '/' + path + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
-    var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tk } });
+    var parts = String(path).split('/');
+    var col = parts.pop();
+    var parent = parts.join('/');
+    var url = pfBase() + (parent ? '/' + parent : '') + ':runQuery' + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+    var r = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }] } })
+    });
     if (!r.ok) return [];
     var j = await r.json();
-    return (j.documents || []).map(pfDec);
+    if (!Array.isArray(j)) return [];
+    return j.map(function (row) { return row && row.document ? pfDec(row.document) : null; }).filter(function (x) { return !!x; });
   } catch (e) { return []; }
 }
 function pfEnc(obj) {
