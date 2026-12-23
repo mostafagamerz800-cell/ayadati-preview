@@ -275,16 +275,25 @@ function key(){var s=(VAPID+`=`).replace(/-/g,`+`).replace(/_/g,`/`);var raw=ato
 function supported(){return typeof Notification!==`undefined`&&`serviceWorker` in navigator&&`PushManager` in window}
 function deviceId(){try{var k=`ayaDeviceId`,v=localStorage.getItem(k);if(!v){v=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,``);localStorage.setItem(k,v)}return v}catch(e){return `dev`}}
 async function role(){try{var u=ET.currentUser;if(!u)return null;var s=await Rw(P(V,`users/${u.uid}`));return s.exists()?s.data():null}catch(e){return null}}
-async function enable(){var u=ET.currentUser;if(!u)throw Error(`signin`);
- var perm=await Notification.requestPermission();if(perm!==`granted`)return {ok:!1,reason:`denied`};
- var reg=await navigator.serviceWorker.register(`sw.js`);await navigator.serviceWorker.ready;
- var sub=await reg.pushManager.getSubscription();
- if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:!0,applicationServerKey:key()});
- var me=await role()||{};
- var did=deviceId();
- await Hw(P(V,`devices/${u.uid}/tokens/${did}`),{token:JSON.stringify(sub),platform:`web`,role:me.role||`patient`,...(me.clinicId?{clinicId:me.clinicId}:{}),updatedAt:Date.now()},{merge:!0});
- try{var ids={};ids[did]=Date.now();await Hw(P(V,`devices/${u.uid}`),{ids:ids,updatedAt:Date.now()},{merge:!0})}catch(e){}
- return {ok:!0}}
+async function enable(){
+  var u=ET.currentUser;if(!u)return {ok:!1,step:`signin`,message:`سجّل الدخول أولًا.`};
+  if(!supported())return {ok:!1,step:`support`,message:`هذا المتصفح لا يدعم إشعارات الويب.`};
+  var perm;
+  try{perm=await Notification.requestPermission()}catch(e){return {ok:!1,step:`permission`,message:String(e&&e.message||e)}}
+  if(perm!==`granted`)return {ok:!1,step:`permission`,message:perm===`denied`?`المتصفح رفض الإشعارات لهذا الموقع. افتح رمز القفل بجانب العنوان، ثم الإشعارات، ثم اسمح بها.`:`لم يُمنح إذن الإشعارات.`};
+  var reg;
+  try{reg=await navigator.serviceWorker.register(`sw.js`);await navigator.serviceWorker.ready}catch(e){return {ok:!1,step:`service-worker`,message:String(e&&e.message||e)}}
+  var sub;
+  try{sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:!0,applicationServerKey:key()})}catch(e){return {ok:!1,step:`subscribe`,message:String(e&&e.name||``)+`: `+String(e&&e.message||e)}}
+  if(!sub||!sub.endpoint)return {ok:!1,step:`subscribe`,message:`لم يُنشئ المتصفح اشتراك إشعارات.`};
+  var me={};try{me=await role()||{}}catch(e){}
+  var did=deviceId();
+  try{await Hw(P(V,`devices/${u.uid}/tokens/${did}`),{token:JSON.stringify(sub),platform:`web`,role:me.role||`patient`,...(me.clinicId?{clinicId:me.clinicId}:{}),updatedAt:Date.now()},{merge:!0})}
+  catch(e){return {ok:!1,step:`write-token`,message:String(e&&e.code||``)+`: `+String(e&&e.message||e)}}
+  try{var ids={};ids[did]=Date.now();await Hw(P(V,`devices/${u.uid}`),{ids:ids,updatedAt:Date.now()},{merge:!0})}
+  catch(e){return {ok:!1,step:`write-parent`,message:String(e&&e.code||``)+`: `+String(e&&e.message||e)}}
+  return {ok:!0,step:`done`,deviceId:did};
+}
 window.__ayaPushEnable=enable;
 async function confirmAttendance(clinicId,bookingId){var u=ET.currentUser;if(!u)throw Error(`signin`);
  await Hw(P(V,`clinics/${clinicId}/bookings/${bookingId}/patientConfirm/${u.uid}`),{at:Date.now()},{merge:!0})}
@@ -865,8 +874,17 @@ function pfNotifShow(text) {
       if (window.__ayaPushEnable) {
         var res = await window.__ayaPushEnable();
         if (res && res.ok) { pfNotifClose(); return; }
+        var why = res && res.message ? res.message : 'تعذّر تفعيل الإشعارات.';
+        var line = document.getElementById('pf-notif-error');
+        if (!line) { line = document.createElement('p'); line.id = 'pf-notif-error'; line.setAttribute('role', 'alert'); line.setAttribute('style', 'margin:10px 0 0;font-size:.82rem;line-height:1.7;color:#8a3a1f'); var host = el.querySelector('.pf-notif-body') || el; host.appendChild(line); }
+        line.textContent = (res && res.step ? 'الخطوة: ' + res.step + ' — ' : '') + why;
+        return;
       }
-    } catch (e) {}
+    } catch (e) {
+      var l2 = document.getElementById('pf-notif-error');
+      if (l2) l2.textContent = String(e && e.message || e);
+      return;
+    }
     pfNotifClose();
   });
 }
