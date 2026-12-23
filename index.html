@@ -723,7 +723,8 @@ function pfPatientShare(r) {
   pfShareFallback(text);
 }
 function pfRxLines(rx) {
-  var parts = String(rx || '').split(/\n|\s\/\s|\s*\u2022\s*/).map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+  var strip = function (t) { return t.replace(/^[\u0660-\u0669]{1,2}\s*[.)\u066B-]\s*/, '').replace(/^[0-9]{1,2}\s*[.)-]\s*/, '').trim(); };
+  var parts = String(rx || '').split(/\n|\s\/\s|\s*\u2022\s*/).map(function (x) { return strip(x.trim()); }).filter(function (x) { return x; });
   if (!parts.length) return '';
   var mark = function (i) { return '\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(i % 9) + '. '; };
   if (parts.length === 1) return '<p style="margin:2px 0 0">' + pfEsc(parts[0]) + '</p>';
