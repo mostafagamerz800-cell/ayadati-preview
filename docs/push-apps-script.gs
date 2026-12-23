@@ -14,7 +14,7 @@ var PUSH_URL = 'https://ayadati-push.mostafagamerz800.workers.dev/push';
 var PUSH_API_KEY = 'AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A';
 var PUSH_PROJECT = 'calm-plate-hkm2h';
 var PUSH_DB = 'ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0';
-var PUSH_APP = 'https://mostafagamerz800-cell.github.io/ayadati-preview/';
+var PUSH_APP = 'https://ayadatihalan.com/';
 var PUSH_WINDOW_MS = 10 * 60 * 1000;
 
 function pushProps_() { return PropertiesService.getScriptProperties(); }

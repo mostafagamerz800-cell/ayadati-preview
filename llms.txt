@@ -25,7 +25,7 @@
 
 ## الصفحات
 
-- [الصفحة التعريفية للأطباء](https://mostafagamerz800-cell.github.io/ayadati-preview/landing.html): الاسم والتاجلاين وهذه الأسئلة نفسها، بالعربية.
+- [الصفحة التعريفية للأطباء](https://ayadatihalan.com/landing.html): الاسم والتاجلاين وهذه الأسئلة نفسها، بالعربية.
 
 ## ملاحظة
 

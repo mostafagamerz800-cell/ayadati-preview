@@ -78,7 +78,7 @@ var INVITE_SECRET = '<INVITE_SECRET>';
 var INVITE_KEY = '<INVITE_API_KEY>';
 var INVITE_PROJECT = 'calm-plate-hkm2h';
 var INVITE_DB = 'ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0';
-var INVITE_APP = 'https://mostafagamerz800-cell.github.io/ayadati-preview/';
+var INVITE_APP = 'https://ayadatihalan.com/';
 var INVITE_GAP_MS = 10 * 60 * 1000;
 var INVITE_PER_HOUR = 30;
 
