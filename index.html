@@ -306,7 +306,7 @@ async function myClinic(){try{var u=ET.currentUser;if(!u)return ``;var s=await R
    ever public, and nothing about a patient leaves this screen. */
 var pfOpenState = { clinic: '', fileId: '', bookingId: '', name: '', phone: '', visits: [], exists: false, clinicName: '', doctorName: '', logo: '' };
 
-function pfAr(v) { try { return window.__ar ? window.__ar(v) : String(v); } catch (e) { return String(v); } }
+function pfAr(v) { try { if (window.__ar) return window.__ar(v); } catch (e) {} return String(v).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; }); }
 function pfNum(n) { return pfAr(String(n)); }
 function pfDay(ms) { try { return new Date(ms).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
 function pfClock(ms) { try { return new Date(ms).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
@@ -386,6 +386,37 @@ async function pfToken() {
   var u = ET.currentUser; if (!u) throw new Error('signin');
   return await u.getIdToken();
 }
+async function pfClinicHeader(c) {
+  var out = { name: '', doctor: '', logo: '', logoMime: 'image/jpeg', openFrom: '' };
+  try {
+    var d = await pfGet('clinics/' + c);
+    if (d) { out.name = String(d.name || ''); out.doctor = String(d.doctorName || ''); out.openFrom = String(d.openFrom || ''); }
+    var dir = await pfGet('clinicDirectory/' + c);
+    if (dir) { if (!out.name) out.name = String(dir.name || ''); if (!out.doctor) out.doctor = String(dir.doctorName || ''); }
+    var m = await pfGet('clinics/' + c + '/media/logo');
+    if (m && m.data) { out.logo = String(m.data); out.logoMime = String(m.mime || 'image/jpeg'); }
+  } catch (e) {}
+  return out;
+}
+async function pfGet(path) {
+  try {
+    var tk = await pfToken();
+    var url = pfBase() + '/' + path + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+    var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tk } });
+    if (!r.ok) return null;
+    return pfDec(await r.json());
+  } catch (e) { return null; }
+}
+async function pfList(path) {
+  try {
+    var tk = await pfToken();
+    var url = pfBase() + '/' + path + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+    var r = await fetch(url, { headers: { Authorization: 'Bearer ' + tk } });
+    if (!r.ok) return [];
+    var j = await r.json();
+    return (j.documents || []).map(pfDec);
+  } catch (e) { return []; }
+}
 function pfEnc(obj) {
   var f = {};
   Object.keys(obj).forEach(function (k) {
@@ -411,6 +442,13 @@ function pfDec(doc) {
 }
 /* The bottom bar is fixed, so every page has to end above it. Rather than a number guessed per
    screen, measure the bar and pad the scroll container by its real height plus a little air. */
+function pfNavGroups() {
+  if (document.getElementById('pf-navgroup-style')) return;
+  var st = document.createElement('style');
+  st.id = 'pf-navgroup-style';
+  st.textContent = '@media (max-width:919px){nav.aya-app-nav .aya-nav-group{display:none!important}}';
+  document.head.appendChild(st);
+}
 function pfNavPad() {
   var nav = document.querySelector('nav.aya-app-nav');
   if (!nav) return;
@@ -527,9 +565,9 @@ function pfRender() {
       '<p class="pf-visit-head"><b>' + pfDay(v.at) + '</b><small>' + pfClock(v.at) + '</small></p>' +
       (v.diagnosis ? '<p class="pf-line"><em>التشخيص</em>' + pfEsc(v.diagnosis) + '</p>' : '') +
       (v.notes ? '<p class="pf-line"><em>ملاحظات الزيارة</em>' + pfEsc(v.notes) + '</p>' : '') +
-      (v.rx ? '<p class="pf-line"><em>الوصفة</em>' + pfEsc(v.rx) + '</p>' : '') +
+      (v.rx ? '<p class="pf-line"><em>الروشتة</em>' + pfEsc(v.rx) + '</p>' : '') +
       (v.followUpDays ? '<p class="pf-line"><em>متابعة بعد</em>' + pfNum(v.followUpDays) + ' يومًا · ' + pfDay(v.at + v.followUpDays * 86400000) + '</p>' : '') +
-      '<div class="pf-actions"><button class="pf-btn ghost" type="button" data-pf-print="' + i + '">معاينة الوصفة للطباعة</button></div>' +
+      '<div class="pf-actions"><button class="pf-btn primary" type="button" data-pf-print="' + i + '">طباعة الروشتة</button></div>' +
       '</article>';
   }).join('') : '<p class="pf-empty">لا توجد زيارات مكتوبة بعد. أول زيارة تكتبها هنا تفتح سجل المريض في هذه العيادة.</p>';
 
@@ -546,10 +584,10 @@ function pfRender() {
       '<section class="pf-card"><h3>زيارة جديدة</h3>' +
         '<label class="pf-field"><span>التشخيص</span><textarea id="pf-dx" rows="2" placeholder="ما وجدته في الكشف"></textarea></label>' +
         '<label class="pf-field"><span>ملاحظات الزيارة</span><textarea id="pf-notes" rows="3" placeholder="ما قاله المريض، والفحص، وما طلبت إعادته"></textarea></label>' +
-        '<label class="pf-field"><span>الوصفة</span><textarea id="pf-rx" rows="3" placeholder="الدواء، الجرعة، ومدة الاستخدام"></textarea></label>' +
+        '<label class="pf-field"><span>الروشتة (الوصفة)</span><textarea id="pf-rx" rows="3" placeholder="الدواء، الجرعة، ومدة الاستخدام"></textarea></label>' +
         '<label class="pf-field"><span>متابعة بعد (أيام) — اختياري</span><input id="pf-fu" type="text" inputmode="numeric" placeholder="اتركه فارغًا إن لم تطلب متابعة"></label>' +
         '<div class="pf-actions"><button class="pf-btn primary" type="button" id="pf-save">حفظ الزيارة</button>' +
-        '<button class="pf-btn ghost" type="button" id="pf-print-blank">معاينة الوصفة للطباعة</button>' +
+        '<button class="pf-btn ghost" type="button" id="pf-print-blank">طباعة الروشتة</button>' +
         '<span class="pf-note" id="pf-msg"></span></div></section>' +
       '<section class="pf-card"><h3>الزيارات <span class="pf-count">' + pfNum(st.visits.length) + '</span></h3>' + visitsHtml + '</section>' +
     '</div>';
@@ -854,87 +892,35 @@ function pfNotifTick() {
   pfNotifSettingsLine();
 }
 
-function pfQueueButtons() {
-  var arts = document.querySelectorAll('.doctor-queue article[data-booking-id]');
-  Array.prototype.forEach.call(arts, function (a) {
-    if (a.querySelector('[data-pf-open]')) return;
-    var head = a.querySelector('.queue-person') || a;
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'pf-row-btn'; b.setAttribute('data-pf-open', a.getAttribute('data-booking-id')); b.textContent = 'الملف';
-    head.appendChild(b);
-    b.addEventListener('click', async function () {
-      var c = await myClinic(); if (!c) return;
-      var bookingId = b.getAttribute('data-pf-open');
-      var seed = { bookingId: bookingId, name: '', phone: '' };
-      var uid = '';
-      try {
-        var d = await pfGet('clinics/' + c + '/bookings/' + bookingId);
-        if (d) { seed.name = String(d.name || ''); seed.phone = String(d.phone || ''); uid = String(d.patientUid || ''); }
-      } catch (e) {}
-      if (!seed.name) { var nm = a.querySelector('.queue-person h3'); seed.name = nm ? nm.textContent.trim() : ''; }
-      if (!uid) { alert('لا يمكن فتح ملف لهذا الحجز: الحجز بلا حساب مريض.'); return; }
-      pfOpen(c, uid, seed);
+async function pfQueueButtons() {
+  var h = location.hash || '';
+  if (h.indexOf('#/doctor') !== 0 && h.indexOf('#/dashboard') !== 0) return;
+  var rows = document.querySelectorAll('.queue-person');
+  if (!rows.length) return;
+  var c = null;
+  try { c = await myClinic(); } catch (e) { c = null; }
+  if (!c) return;
+  var bookings = await pfList('clinics/' + c + '/bookings');
+  var byName = {};
+  bookings.forEach(function (b) { var n = String(b.name || '').trim(); if (n) byName[n] = b; });
+  Array.prototype.forEach.call(rows, function (p) {
+    if (p.querySelector('[data-pf-open]')) return;
+    var h3 = p.querySelector('h3');
+    var nm = h3 ? String(h3.textContent || '').trim() : '';
+    var b = byName[nm];
+    if (!b) return;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'pf-row-btn'; btn.textContent = 'الملف';
+    btn.setAttribute('data-pf-open', String(b.id || ''));
+    btn.addEventListener('click', async function () {
+      var uid = String(b.patientUid || b.createdBy || '');
+      if (!uid) { alert('لا يمكن فتح ملف لهذا الحجز: الحساب بلا ملف مريض.'); return; }
+      pfOpen(c, uid, { bookingId: b.id, name: b.name, phone: b.phone });
     });
+    p.appendChild(btn);
   });
 }
-
-function signupDegree(){
-  var nodes=document.querySelectorAll(`span,label,div,p`),nameLbl=null,specEl=null;
-  for(var i=0;i<nodes.length;i++){
-    var t=String(nodes[i].textContent||``).trim();
-    if(nodes[i].children.length)continue;
-    if(!nameLbl&&t===`اسم الدكتور`)nameLbl=nodes[i];
-    if(!specEl&&t===`التخصص`)specEl=nodes[i];
-  }
-  if(!nameLbl)return;
-  var form=nameLbl.closest(`form`);if(!form)return;
-  if(form.querySelector(`#aya-degree-signup`))return;
-  var wrap=document.createElement(`label`);wrap.className=nameLbl.className||``;
-  var cap=document.createElement(`span`);cap.textContent=`الدرجة العلمية`;wrap.appendChild(cap);
-  var inp=document.createElement(`input`);inp.id=`aya-degree-signup`;inp.maxLength=40;inp.autocomplete=`off`;inp.placeholder=`أخصائي باطنة`;wrap.appendChild(inp);
-  var hint=document.createElement(`span`);hint.className=`field-hint`;hint.textContent=`اختيارية: تكتبها بنفسك، وتظهر بعد اسمك في الدليل.`;wrap.appendChild(hint);
-  var anchor=specEl?(specEl.closest(`label`)||specEl):null;
-  if(anchor&&anchor.parentNode&&form.contains(anchor)){
-    anchor.parentNode.insertBefore(wrap,anchor);
-  }else{
-    var node=nameLbl.nextElementSibling;
-    while(node&&!node.querySelector(`input`)&&node!==form.lastElementChild)node=node.nextElementSibling;
-    if(node&&node.querySelector(`input`))node.parentNode.insertBefore(wrap,node.nextSibling);
-    else nameLbl.parentNode.insertBefore(wrap,nameLbl.nextSibling);
-  }
-  form.addEventListener(`submit`,function(){try{var v=String(inp.value||``).trim();if(v)sessionStorage.setItem(`ayaDegreePending`,v)}catch(e){}},true);
-}
-var ayaDegBusy=false;
-async function degreeSync(){
-  if(ayaDegBusy)return;
-  var pending=``;try{pending=sessionStorage.getItem(`ayaDegreePending`)||``}catch(e){}
-  if(!pending)return;
-  ayaDegBusy=true;
-  try{
-    if(!window.__idToken)return;
-    var tk=await window.__idToken();if(!tk)return;
-    var part=tk.split(`.`)[1]||``;part=part.replace(/-/g,`+`).replace(/_/g,`/`);
-    var pl=JSON.parse(atob(part));var uid=pl.user_id||pl.sub||``;if(!uid)return;
-    var emu=location.search.indexOf(`emu=1`)>=0;
-    var base=emu?`http://127.0.0.1:8081/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`:`https://firestore.googleapis.com/v1/projects/calm-plate-hkm2h/databases/ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0/documents`;
-    var h={Authorization:`Bearer `+tk};
-    var ur=await fetch(base+`/users/`+encodeURIComponent(uid),{headers:h});
-    if(!ur.ok)return;
-    var uj=await ur.json();
-    var cid2=String((((uj.fields||{}).clinicId)||{}).stringValue||``);
-    if(!cid2)return;
-    var cr=await fetch(base+`/clinics/`+encodeURIComponent(cid2),{headers:h});
-    var cj=cr.ok?await cr.json():{};
-    var have=String((((cj.fields||{}).doctorDegree)||{}).stringValue||``).trim();
-    if(have){sessionStorage.removeItem(`ayaDegreePending`);return}
-    var body=JSON.stringify({fields:{doctorDegree:{stringValue:pending}}});
-    await fetch(base+`/clinics/`+encodeURIComponent(cid2)+`?updateMask.fieldPaths=doctorDegree`,{method:`PATCH`,headers:{Authorization:`Bearer `+tk,"Content-Type":`application/json`},body:body});
-    var dr=await fetch(base+`/clinicDirectory/`+encodeURIComponent(cid2),{headers:h});
-    if(dr.ok){await fetch(base+`/clinicDirectory/`+encodeURIComponent(cid2)+`?updateMask.fieldPaths=doctorDegree`,{method:`PATCH`,headers:{Authorization:`Bearer `+tk,"Content-Type":`application/json`},body:body})}
-    sessionStorage.removeItem(`ayaDegreePending`);
-  }catch(e){}finally{ayaDegBusy=false}
-}
-function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); signupDegree(); degreeSync(); cardPhoto(); cardRating(); } catch (e) {} }
+function pfTick() { try { pfQueueButtons(); pfPatientsPanel(); pfOverdueCard(); pfNotifTick(); pfClinicPhoto(); pfNavPad(); pfNavGroups(); signupDegree(); degreeSync(); cardPhoto(); cardRating(); } catch (e) {} }
 try {
   var pfMo = new MutationObserver(function () { clearTimeout(window.__pfT); window.__pfT = setTimeout(pfTick, 400); });
   pfMo.observe(document.documentElement, { childList: true, subtree: true });
