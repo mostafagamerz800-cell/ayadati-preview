@@ -837,8 +837,7 @@ function pfRevRender(host, rows) {
   var avg = document.getElementById('pf-rev-avg');
   if (avg) {
     if (good.length) {
-      var sum = 0; for (var i = 0; i < good.length; i++) sum += Number(good[i].rating) || 0;
-      avg.textContent = pfAr((Math.round((sum / good.length) * 10) / 10).toFixed(1)).replace('.', '\u066b') + ' \u0645\u0646 \u0665';
+      avg.textContent = good.length === 1 ? '\u0631\u0623\u064a \u0648\u0627\u062d\u062f' : pfAr(String(good.length)) + ' \u0622\u0631\u0627\u0621';
       avg.style.display = '';
     } else { avg.style.display = 'none'; }
   }
