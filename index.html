@@ -1758,7 +1758,7 @@ async function bioPanel(){
   var emu=location.search.indexOf(`emu=1`)>=0;
   var base=emu?`http://127.0.0.1:8081/v1/projects/${window.PF_ENV.project}/databases/${encodeURIComponent(window.PF_ENV.db)}/documents`:`https://firestore.googleapis.com/v1/projects/${window.PF_ENV.project}/databases/${encodeURIComponent(window.PF_ENV.db)}/documents`;
   try{
-   var r=await fetch(base+`/clinicDirectory/`+encodeURIComponent(id)+(emu?``:`?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A`));
+   var r=await fetch(base+`/clinicDirectory/`+encodeURIComponent(id)+(emu?``:`?key=`+(window.PF_ENV&&window.PF_ENV.key?window.PF_ENV.key:``)));
    if(r.ok){var j=await r.json();ayaBioText=String(((j.fields||{}).bio||{}).stringValue||``).trim();ayaDegreeText=String(((j.fields||{}).doctorDegree||{}).stringValue||``).trim()}
   }catch(e){}
   if(ayaBioFor!==id)return;

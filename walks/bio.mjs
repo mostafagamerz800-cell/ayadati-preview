@@ -1,0 +1,13 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.goto('http://localhost:8051/index.html?demo=1#/directory', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await settle(p, 2000);
+await p.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://localhost:8051/index.html?demo=1#/directory/clinic-4rot386rvs?doctor=4ROt386rvshqJJyoxh7VBgxBLgz1&cb=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
+await settle(p, 5000);
+const txt = await p.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').match(/About the doctor(.{0,120})/) ? (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 400) : 'no about');
+console.log(txt);
+await p.screenshot({ path: '/downloads/bio-check.png' });
+await b.close();
