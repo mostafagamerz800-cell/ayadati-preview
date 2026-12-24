@@ -2671,6 +2671,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 (function(){
   try {
     var h = String(location.hash || '');
+    /* No hash at all: the app reads the route before it paints, and an empty route leaves it on the
+       loading screen until it gives up. Give it the home route up front. */
+    if (!h || h === '#') { history.replaceState(null, '', location.pathname + location.search + '#/'); return; }
     if (/^#\/(feedback|reviews)\b/.test(h)) { history.replaceState(null, '', location.pathname + location.search + '#/'); }
   } catch (e) {}
 })();
