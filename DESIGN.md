@@ -14,6 +14,23 @@ The default build is the ordinary `vite build`. The single-file build (`vite.sin
 Every change is shown first as a trial copy in its own folder on the preview repository
 (`/preview/`, `/trial/…`). The live site does not change until the owner agrees to it.
 
+### The known gap between the source and the live site
+
+As of 24 December 2026 the source (`ayadati-clinic-app`, last commit `35b7df0`, 17 December 01:29)
+is **184 commits behind** the live site. Most of those commits are small fixes written straight on
+the built artifact. The gap is being closed in this order, one stage at a time, with a build and a
+test on the new database after each stage:
+
+1. The new Firebase project `ayadati-halan-site`, with the demo project behind `/demo`.
+2. The language layer, the medical calculators, the paged lists and the entry guard.
+3. Site reviews.
+4. The flat 10 EGP per confirmed visit price, and the doctor degree field.
+5. The rest: queue actions, prescriptions, Arabic-Indic digits and bidi, the audit defect fixes,
+   the staff-only portals, sitemap and robots.
+
+Until stage 1 lands, any build from the source points at the demo database and has no value for
+the live site. This note is deleted only when the count reaches zero.
+
 Written to be applied in the source repository when the token lands, and applied to
 the bundle only as a stand-in. Two rules keep it movable:
 
