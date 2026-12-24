@@ -55,23 +55,23 @@
   <body>
     <main id="clinic-boot">
       <div class="sh">
-        <p class="sh-note">v2 · معاينة التصميم · لا حجز فعلي ولا بيانات طبية هنا</p>
+        <p class="sh-note" data-ar="v2 · معاينة التصميم · لا حجز فعلي ولا بيانات طبية هنا" data-en="v2 · Design preview · no real bookings or medical data here">v2 · معاينة التصميم · لا حجز فعلي ولا بيانات طبية هنا</p>
         <header class="sh-head">
           <button class="sh-menu" type="button" aria-label="القائمة"><span></span><span></span><span></span></button>
           <span class="sh-lang" aria-hidden="true">EN</span>
-          <span class="sh-brand"><span class="sh-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></svg></span><span class="sh-name">عيادتي حالا<small>رحلة أوضح. رعاية أقرب.</small></span></span>
+          <span class="sh-brand"><span class="sh-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></svg></span><span class="sh-name"><span data-ar="عيادتي حالا" data-en="Ayadati Halan">عيادتي حالا</span><small data-ar="رحلة أوضح. رعاية أقرب." data-en="A clearer journey. Care closer to you.">رحلة أوضح. رعاية أقرب.</small></span></span>
         </header>
         <section class="sh-hero">
-          <span class="sh-pill">واجهة العيادة · من أول سؤال لخطوة الزيارة</span>
-          <h1>رعاية أقرب،<br>ورحلة أوضح.</h1>
-          <p>اطلب موعدك وتابع دورك من مكانك.</p>
+          <span class="sh-pill" data-ar="واجهة العيادة · من أول سؤال لخطوة الزيارة" data-en="The clinic interface · from the first question to the visit">واجهة العيادة · من أول سؤال لخطوة الزيارة</span>
+          <h1 data-ar="رعاية أقرب،&#10;ورحلة أوضح." data-en="Care closer,&#10;a clearer journey.">رعاية أقرب،<br>ورحلة أوضح.</h1>
+          <p data-ar="اطلب موعدك وتابع دورك من مكانك." data-en="Book your appointment and follow your turn from where you are.">اطلب موعدك وتابع دورك من مكانك.</p>
           <div class="sh-art" aria-hidden="true"></div>
           <div class="sh-actions">
-            <button class="sh-cta" id="sh-cta" type="button">طلب موعد</button>
-            <button class="sh-ghost" id="sh-ghost" type="button">إزاي تبدأ؟</button>
+            <button class="sh-cta" id="sh-cta" type="button" data-ar="طلب موعد" data-en="Request a visit">طلب موعد</button>
+            <button class="sh-ghost" id="sh-ghost" type="button" data-ar="إزاي تبدأ؟" data-en="How does it work?">إزاي تبدأ؟</button>
           </div>
         </section>
-        <footer class="sh-foot"><span>عيادتي حالًا</span><small>نسخة تجريبية ببيانات وهمية فقط.</small></footer>
+        <footer class="sh-foot"><span data-ar="عيادتي حالًا" data-en="Ayadati Halan">عيادتي حالًا</span><small data-ar="نسخة تجريبية ببيانات وهمية فقط." data-en="A preview with demo data only.">نسخة تجريبية ببيانات وهمية فقط.</small></footer>
         <div class="sh-err" id="boot-status" hidden>
           <h1 id="boot-title"></h1>
           <p id="boot-message"></p>
@@ -79,6 +79,25 @@
         </div>
       </div>
     </main>
+    <script>
+      /* The static screen speaks the same language the app will open in, so the hand-over does not
+         switch languages under the visitor. */
+      (function(){
+        try{
+          var lang=localStorage.getItem('ayadati_ui_lang');
+          if(lang!=='en')return;
+          document.documentElement.lang='en';
+          document.documentElement.dir='ltr';
+          var nodes=document.querySelectorAll('[data-en]');
+          for(var i=0;i<nodes.length;i++){
+            var t=nodes[i].getAttribute('data-en')||'';
+            if(t.indexOf('\n')>=0){
+              nodes[i].innerHTML=t.split('\n').map(function(x){return x.replace(/[<>&]/g,'')}).join('<br>');
+            } else { nodes[i].textContent=t; }
+          }
+        }catch(e){}
+      })();
+    </script>
     <div id="root" hidden></div>
   </body>
 </html>
