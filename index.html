@@ -2048,6 +2048,10 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   body:has(.mobile-book-bar) .clinic-profile{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 }
 @media (orientation:landscape) and (max-height:600px){
+  /* the app nav hugs the real bottom edge on a phone held sideways, and nothing hides under it */
+  .app-pill.aya-app-nav{inset:auto 0 0 0;bottom:0;width:100%;max-width:none;border-radius:0;padding:3px 8px calc(3px + env(safe-area-inset-bottom))}
+  .app-pill.aya-app-nav a{padding:4px 6px;font-size:.66rem}
+  body:has(.aya-app-nav){padding-bottom:calc(58px + env(safe-area-inset-bottom))}
   .clinic-profile{max-width:none;padding-inline:18px}
   .clinic-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .aya-book-panel{padding-bottom:calc(150px + env(safe-area-inset-bottom))}

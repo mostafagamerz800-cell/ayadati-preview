@@ -1,0 +1,61 @@
+import { launch, settle } from './lib.mjs';
+const BASE = 'https://ayadatihalan.com';
+const OUT = '/downloads';
+const CLINIC = '#/directory/clinic-4rot386rvs?doctor=4ROt386rvshqJJyoxh7VBgxBLgz1';
+const email = `qa.walk.${Date.now()}@example.com`;
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+const set = async (sel, v) => p.evaluate((s, val) => { const e = document.querySelector(s); if (!e) return false; const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); d.set.call(e, val); e.dispatchEvent(new Event('input', { bubbles: true })); return true; }, sel, v);
+await p.goto(`${BASE}/?demo=1#/join`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+await settle(p, 3500);
+console.log('join form:', await set('#auth-name', 'سلمى محمود'), await set('#auth-email', email), await set('#auth-password', 'Walk123456!'));
+await p.evaluate(() => { const b = document.querySelector('.auth-submit'); if (b) b.click(); });
+await new Promise((r) => setTimeout(r, 9000));
+const gate = await p.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200));
+console.log('after signup:', gate);
+const skipped = await p.evaluate(() => { const btn = [...document.querySelectorAll('button')].find((x) => /متابعة من غير تأكيد/.test(x.textContent || '')); if (btn) { btn.click(); return true; } return false; });
+console.log('verify gate skip button found:', skipped);
+await new Promise((r) => setTimeout(r, 4000));
+await p.evaluate((h) => { location.hash = h; }, CLINIC);
+await new Promise((r) => setTimeout(r, 7000));
+console.log('booking form present:', await p.evaluate(() => !!document.querySelector('.aya-book-form')), '|', await p.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(-140)));
+const day = await p.evaluate(() => {
+  const chips = [...document.querySelectorAll('button')].filter((x) => /(السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة)/.test(x.textContent || '') && (x.textContent || '').length < 24);
+  const pick = chips.length > 1 ? chips[1] : chips[0]; if (!pick) return '';
+  pick.click(); return pick.textContent.trim();
+});
+await new Promise((r) => setTimeout(r, 4000));
+const slot = await p.evaluate(() => { const c = [...document.querySelectorAll('button.slot-chip')]; if (!c.length) return ''; c[0].click(); return c[0].textContent.trim(); });
+await new Promise((r) => setTimeout(r, 3000));
+const after = await p.evaluate(() => {
+  const r = (e) => e ? { top: Math.round(e.getBoundingClientRect().top), bottom: Math.round(e.getBoundingClientRect().bottom) } : null;
+  return { scrollY: Math.round(scrollY), review: r(document.querySelector('.aya-book-step-two')), nav: r(document.querySelector('.aya-app-nav')), bookBar: r(document.querySelector('.mobile-book-bar')), selected: document.querySelector('.slot-chip.selected')?.textContent?.trim() || '' };
+});
+console.log('day:', day, '| slot:', slot, '|', JSON.stringify(after));
+await p.screenshot({ path: `${OUT}/live-defect8-slot-picked-390.png` });
+await p.evaluate(() => {
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const name = document.querySelector('.aya-book-form input[id*=name], .aya-book-form input[autocomplete=name]');
+  const phone = document.querySelector('.aya-book-form input[type=tel], .aya-book-form input[id*=phone]');
+  if (name) { d.set.call(name, 'سلمى محمود'); name.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (phone) { d.set.call(phone, 'abc'); phone.dispatchEvent(new Event('input', { bubbles: true })); }
+  const btn = [...document.querySelectorAll('.aya-book-form button')].find((x) => x.type === 'submit' || /تأكيد/.test(x.textContent || ''));
+  if (btn) btn.click();
+});
+await new Promise((r) => setTimeout(r, 2500));
+console.log('DEFECT5 alert:', await p.evaluate(() => { const a = document.querySelector('[role=alert]'); return a ? a.textContent.trim().slice(0, 140) : '(none)'; }));
+await p.screenshot({ path: `${OUT}/live-defect5-bad-phone-390.png` });
+await p.evaluate(() => { location.hash = '#/directory'; });
+await new Promise((r) => setTimeout(r, 3000));
+await p.evaluate((h) => { location.hash = h; }, CLINIC);
+await new Promise((r) => setTimeout(r, 5000));
+console.log('DEFECT7 after nav:', await p.evaluate(() => { const a = document.querySelector('[role=alert]'); return a ? a.textContent.trim().slice(0, 100) : '(none)'; }));
+await p.screenshot({ path: `${OUT}/live-defect7-after-nav-390.png` });
+await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await new Promise((r) => setTimeout(r, 2500));
+console.log('LANDSCAPE:', JSON.stringify(await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, txt: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 80) }))));
+await p.screenshot({ path: `${OUT}/live-landscape-clinic-844.png` });
+console.log('account:', email, '| pageerrors:', errs.slice(0, 2));
+await b.close();
