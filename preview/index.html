@@ -2485,5 +2485,16 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   document.addEventListener('DOMContentLoaded', function(){ schedule(); try{ new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true}); }catch(e){} });
 })();
 </script>
+<script id="pf-preview-entry">
+/* The preview always opens on the app's own first screen. A reviews or feedback hash can be
+   left in a restored tab or a shared link; it must never be the entry point. The page itself
+   stays reachable from its own button. */
+(function(){
+  try {
+    var h = String(location.hash || '');
+    if (/^#\/(feedback|reviews)\b/.test(h)) { history.replaceState(null, '', location.pathname + location.search + '#/'); }
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
