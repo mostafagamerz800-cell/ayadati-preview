@@ -1,0 +1,11 @@
+import { launch } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+const errs = [];
+p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+p.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 200)); });
+await p.goto('http://localhost:8088/index.html?demo=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await new Promise((r) => setTimeout(r, 14000));
+const info = await p.evaluate(() => ({ root: document.getElementById('root')?.children.length, boot: document.getElementById('clinic-boot')?.hidden, hasBook: !!document.getElementById('landing-book'), dir: document.documentElement.dir }));
+console.log(JSON.stringify(info), errs.slice(0, 4));
+await b.close();

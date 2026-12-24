@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>حاسبات طبية | عيادتي حالًا</title>
+<meta name="robots" content="noindex" />
+<style>
+  :root{--ink:#143c32;--paper:#f6f7f4;--card:#fffefa;--line:#dce3d7;--muted:#5d7268;--accent:#1f6251;--gold:#ae8735}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.75 Tajawal,Tahoma,Arial,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+  header h1{font-size:1.05rem;margin:0}
+  .row{display:flex;gap:8px;align-items:center}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;min-height:40px}
+  button.primary{background:var(--accent);color:#fffefa;border-color:var(--accent)}
+  main{max-width:760px;margin:0 auto;padding:16px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px}
+  h2{font-size:1rem;margin:0 0 4px}
+  .hint{color:var(--muted);font-size:.85rem;margin:0 0 12px}
+  label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .out{margin-top:12px;padding:12px 14px;border-radius:14px;background:#eef4ef;border:1px solid #d6e5db}
+  .out b{font-size:1.5rem;display:block;line-height:1.3}
+  .eq{font-size:.8rem;color:var(--muted);margin-top:8px}
+  .warn{font-size:.8rem;color:#7a4a12;background:#fdf4e3;border:1px solid #f0dfc0;border-radius:12px;padding:10px 12px;margin:0 0 14px}
+  .err{color:#8a2b2b;font-size:.85rem;margin-top:8px}
+  @media (max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">حاسبات طبية</h1>
+  <div class="row">
+    <button type="button" id="lang" aria-label="Switch to English">EN</button>
+    <button type="button" id="back">رجوع</button>
+  </div>
+</header>
+<main>
+  <p class="warn" id="disclaimer"></p>
+  <section id="bmi">
+    <h2 data-ar="مؤشر كتلة الجسم" data-en="Body mass index (BMI)"></h2>
+    <p class="hint" data-ar="الوزن بالكيلوجرام والطول بالسنتيمتر." data-en="Weight in kilograms, height in centimetres."></p>
+    <div class="grid">
+      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bmi-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bmi-h" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="bmi-out">—</b><span id="bmi-cat"></span></div>
+    <p class="eq" data-ar="المعادلة: BMI = الوزن (كجم) ÷ الطول (م)². التصنيف حسب منظمة الصحة العالمية." data-en="Equation: BMI = weight (kg) ÷ height (m)². Categories per the World Health Organization."></p>
+  </section>
+  <section id="bsa">
+    <h2 data-ar="مساحة سطح الجسم (BSA)" data-en="Body surface area (BSA)"></h2>
+    <p class="hint" data-ar="معادلة Mosteller. النتيجة بالمتر المربع." data-en="Mosteller formula. Result in square metres."></p>
+    <div class="grid">
+      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bsa-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bsa-h" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="bsa-out">—</b><span data-ar="م²" data-en="m²"></span></div>
+    <p class="eq" data-ar="المعادلة: BSA (م²) = √(الطول (سم) × الوزن (كجم) ÷ ٣٦٠٠). المصدر: Mosteller RD، N Engl J Med 1987." data-en="Equation: BSA (m²) = √(height (cm) × weight (kg) ÷ 3600). Source: Mosteller RD, N Engl J Med 1987."></p>
+  </section>
+  <section id="creat">
+    <h2 data-ar="تحويل الكرياتينين" data-en="Creatinine conversion"></h2>
+    <p class="hint" data-ar="تحويل بين mg/dL و µmol/L. معامل التحويل ٨٨٫٤." data-en="Convert between mg/dL and µmol/L. Conversion factor 88.4."></p>
+    <div class="grid">
+      <div><label data-ar="القيمة" data-en="Value"></label><input id="cr-v" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الوحدة" data-en="Unit"></label><select id="cr-u"><option value="mgdl">mg/dL</option><option value="umol">µmol/L</option></select></div>
+    </div>
+    <div class="out"><b id="cr-out">—</b><span id="cr-note"></span></div>
+    <p class="eq" data-ar="١ mg/dL كرياتينين = ٨٨٫٤ µmol/L. (الوزن الجزيئي ١١٣٫١٢)." data-en="1 mg/dL creatinine = 88.4 µmol/L (molecular weight 113.12)."></p>
+  </section>
+  <section id="egfr">
+    <h2 data-ar="معدل الترشيح الكلوي (eGFR)" data-en="Estimated GFR (eGFR)"></h2>
+    <p class="hint" data-ar="معادلة CKD-EPI 2021 بدون عامل العرق. الكرياتينين بالميلليجرام/ديسيلتر." data-en="CKD-EPI 2021 equation, race-free. Creatinine in mg/dL."></p>
+    <div class="grid">
+      <div><label data-ar="السن (سنة)" data-en="Age (years)"></label><input id="g-age" inputmode="numeric" dir="ltr" /></div>
+      <div><label data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="g-cr" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الجنس" data-en="Sex"></label><select id="g-sex"><option value="f" data-ar="أنثى" data-en="Female"></option><option value="m" data-ar="ذكر" data-en="Male"></option></select></div>
+    </div>
+    <div class="out"><b id="g-out">—</b><span data-ar="مل/دقيقة/١٫٧٣ م²" data-en="mL/min/1.73 m²"></span></div>
+    <p class="eq" data-ar="المعادلة: eGFR = ١٤٢ × min(Scr/κ, ١)^α × max(Scr/κ, ١)^−١٫٢٠٠ × ٠٫٩٩٣٨^السن × ١٫٠١٢ (للأنثى). κ = ٠٫٧ أنثى / ٠٫٩ ذكر، α = −٠٫٢٤١ أنثى / −٠٫٣٠٢ ذكر. المصدر: Inker LA et al، N Engl J Med 2021." data-en="Equation: eGFR = 142 × min(Scr/κ, 1)^α × max(Scr/κ, 1)^−1.200 × 0.9938^age × 1.012 (female). κ = 0.7 female / 0.9 male, α = −0.241 female / −0.302 male. Source: Inker LA et al, N Engl J Med 2021."></p>
+  </section>
+</main>
+<script>
+(function(){
+  var L = (function(){ try { return localStorage.getItem('pfLang')==='en' ? 'en' : 'ar'; } catch(e){ return 'ar'; } })();
+  var T = {
+    ar:{ title:'حاسبات طبية', back:'رجوع', disc:'أداة مساعدة للحساب، مش بديل عن الحكم السريري.', enter:'اكتب قيمًا صحيحة.', under:'نقص في الوزن', normal:'وزن طبيعي', over:'زيادة في الوزن', obese:'سمنة' },
+    en:{ title:'Medical calculators', back:'Back', disc:'A calculation aid, not a substitute for clinical judgement.', enter:'Enter valid values.', under:'Underweight', normal:'Normal weight', over:'Overweight', obese:'Obese' }
+  };
+  function t(k){ return T[L][k]; }
+  function num(v){ var n = Number(String(v).replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })); return isFinite(n) ? n : NaN; }
+  function fmt(v, d){ if (!isFinite(v)) return '—'; var s = v.toFixed(d == null ? 1 : d); return L === 'ar' ? s.replace(/[0-9]/g, function(c){ return '٠١٢٣٤٥٦٧٨٩'[c]; }).replace('.', '٫') : s; }
+  function apply(){
+    document.documentElement.lang = L; document.documentElement.dir = L === 'ar' ? 'rtl' : 'ltr';
+    document.getElementById('title').textContent = t('title');
+    document.getElementById('back').textContent = t('back');
+    document.getElementById('disclaimer').textContent = t('disc');
+    document.getElementById('lang').textContent = L === 'ar' ? 'EN' : 'ع';
+    document.getElementById('lang').setAttribute('aria-label', L === 'ar' ? 'Switch to English' : 'التبديل إلى العربية');
+    var nodes = document.querySelectorAll('[data-ar][data-en]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = nodes[i].getAttribute('data-' + L);
+    try { localStorage.setItem('pfLang', L); } catch(e){}
+    calc();
+  }
+  function bmi(){ var w = num(document.getElementById('bmi-w').value), h = num(document.getElementById('bmi-h').value);
+    var out = document.getElementById('bmi-out'), cat = document.getElementById('bmi-cat');
+    if (!(w > 0) || !(h > 0)) { out.textContent = '—'; cat.textContent = ''; return; }
+    var v = w / Math.pow(h / 100, 2); out.textContent = fmt(v);
+    cat.textContent = v < 18.5 ? t('under') : v < 25 ? t('normal') : v < 30 ? t('over') : t('obese');
+  }
+  function bsa(){ var w = num(document.getElementById('bsa-w').value), h = num(document.getElementById('bsa-h').value);
+    var out = document.getElementById('bsa-out');
+    out.textContent = (w > 0 && h > 0) ? fmt(Math.sqrt(h * w / 3600), 2) : '—';
+  }
+  function creat(){ var v = num(document.getElementById('cr-v').value), u = document.getElementById('cr-u').value;
+    var out = document.getElementById('cr-out');
+    if (!(v > 0)) { out.textContent = '—'; return; }
+    out.textContent = u === 'mgdl' ? fmt(v * 88.4, 1) + ' µmol/L' : fmt(v / 88.4, 2) + ' mg/dL';
+  }
+  function egfr(){ var age = num(document.getElementById('g-age').value), scr = num(document.getElementById('g-cr').value), sex = document.getElementById('g-sex').value;
+    var out = document.getElementById('g-out');
+    if (!(age > 0) || !(scr > 0)) { out.textContent = '—'; return; }
+    var k = sex === 'f' ? 0.7 : 0.9, a = sex === 'f' ? -0.241 : -0.302;
+    var v = 142 * Math.pow(Math.min(scr / k, 1), a) * Math.pow(Math.max(scr / k, 1), -1.2) * Math.pow(0.9938, age) * (sex === 'f' ? 1.012 : 1);
+    out.textContent = fmt(v, 0);
+  }
+  function calc(){ bmi(); bsa(); creat(); egfr(); }
+  var ids = ['bmi-w','bmi-h','bsa-w','bsa-h','cr-v','cr-u','g-age','g-cr','g-sex'];
+  for (var i = 0; i < ids.length; i++) { var el = document.getElementById(ids[i]); el.addEventListener('input', calc); el.addEventListener('change', calc); }
+  document.getElementById('lang').addEventListener('click', function(){ L = L === 'ar' ? 'en' : 'ar'; apply(); });
+  document.getElementById('back').addEventListener('click', function(){ if (history.length > 1) history.back(); else location.href = '/'; });
+  window.__calc = { bmi: function(w,h){ return w / Math.pow(h/100,2); }, bsa: function(w,h){ return Math.sqrt(h*w/3600); }, egfr: function(age,scr,sex){ var k=sex==='f'?0.7:0.9,a=sex==='f'?-0.241:-0.302; return 142*Math.pow(Math.min(scr/k,1),a)*Math.pow(Math.max(scr/k,1),-1.2)*Math.pow(0.9938,age)*(sex==='f'?1.012:1); } };
+  apply();
+})();
+</script>
+</body>
+</html>

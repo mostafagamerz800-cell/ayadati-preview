@@ -1,0 +1,17 @@
+import { launch } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.goto('http://localhost:8067/calculators.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await new Promise((r) => setTimeout(r, 800));
+const fill = async (id, v) => p.evaluate((i, x) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
+await fill('bmi-w', '70'); await fill('bmi-h', '175'); await fill('bsa-w', '70'); await fill('bsa-h', '175');
+await fill('cr-v', '1'); await fill('g-age', '60'); await fill('g-cr', '1.0');
+await p.evaluate(() => { const s = document.getElementById('g-sex'); s.value = 'm'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+await new Promise((r) => setTimeout(r, 400));
+await p.screenshot({ path: '/downloads/calc-ar-390.png' });
+await p.evaluate(() => document.getElementById('lang').click());
+await new Promise((r) => setTimeout(r, 500));
+await p.screenshot({ path: '/downloads/calc-en-390.png' });
+console.log('shots done');
+await b.close();

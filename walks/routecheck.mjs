@@ -1,0 +1,15 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.goto('http://localhost:8082/index.html?demo=1#/directory', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await settle(p, 2500);
+const a = await p.evaluate(() => ({ hash: location.hash, screen: document.querySelector('#root')?.firstElementChild?.className }));
+await p.evaluate(() => window.pfLang.set('en'));
+await new Promise((r) => setTimeout(r, 1500));
+const b1 = await p.evaluate(() => ({ hash: location.hash, screen: document.querySelector('#root')?.firstElementChild?.className }));
+await p.evaluate(() => { location.hash = '#/join'; });
+await new Promise((r) => setTimeout(r, 2500));
+const c = await p.evaluate(() => ({ hash: location.hash, screen: document.querySelector('#root')?.firstElementChild?.className }));
+console.log(JSON.stringify({ a, b1, c }, null, 1));
+await b.close();

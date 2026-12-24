@@ -8,6 +8,7 @@ SRV=$!
 sleep 1
 WALK_BASE="http://localhost:$PORT" node walks.mjs "$@"
 RC=$?
+WALK_BASE="http://localhost:$PORT" node calc.mjs || RC=1
 kill $SRV 2>/dev/null
 wait $SRV 2>/dev/null
 exit $RC

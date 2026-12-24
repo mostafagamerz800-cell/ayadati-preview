@@ -1,0 +1,10 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.goto('https://ayadatihalan.com/#/directory', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await settle(p, 5000);
+const txt = await p.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 400));
+console.log('LIVE DIRECTORY:', txt);
+await p.screenshot({ path: '/downloads/live-directory-clean-390.png' });
+await b.close();
