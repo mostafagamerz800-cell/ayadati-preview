@@ -46,8 +46,8 @@
     <h2 data-ar="مؤشر كتلة الجسم" data-en="Body mass index (BMI)"></h2>
     <p class="hint" data-ar="الوزن بالكيلوجرام والطول بالسنتيمتر." data-en="Weight in kilograms, height in centimetres."></p>
     <div class="grid">
-      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bmi-w" inputmode="decimal" dir="ltr"  aria-label="الوزن بالكيلوجرام" /></div>
-      <div><label data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bmi-h" inputmode="decimal" dir="ltr"  aria-label="الطول بالسنتيمتر" /></div>
+      <div><label for="bmi-w" data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bmi-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="bmi-h" data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bmi-h" inputmode="decimal" dir="ltr" /></div>
     </div>
     <div class="out"><b id="bmi-out">—</b><span id="bmi-cat"></span></div>
     <p class="eq" data-ar="مؤشر كتلة الجسم = الوزن بالكيلوجرام ÷ مربع الطول بالمتر. التصنيف حسب منظمة الصحة العالمية." data-en="BMI = weight in kilograms ÷ height in metres squared. Categories per the World Health Organization."></p>
@@ -56,8 +56,8 @@
     <h2 data-ar="مساحة سطح الجسم (BSA)" data-en="Body surface area (BSA)"></h2>
     <p class="hint" data-ar="معادلة Mosteller. النتيجة بالمتر المربع." data-en="Mosteller formula. Result in square metres."></p>
     <div class="grid">
-      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bsa-w" inputmode="decimal" dir="ltr"  aria-label="الوزن بالكيلوجرام" /></div>
-      <div><label data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bsa-h" inputmode="decimal" dir="ltr"  aria-label="الطول بالسنتيمتر" /></div>
+      <div><label for="bsa-w" data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bsa-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="bsa-h" data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bsa-h" inputmode="decimal" dir="ltr" /></div>
     </div>
     <div class="out"><b id="bsa-out">—</b><span data-ar="م²" data-en="m²"></span></div>
     <p class="eq" data-ar="مساحة سطح الجسم بالمتر المربع = الجذر التربيعي لـ(الطول بالسنتيمتر × الوزن بالكيلوجرام ÷ ٣٦٠٠). المصدر: Mosteller RD، N Engl J Med 1987." data-en="BSA in square metres = square root of (height in centimetres × weight in kilograms ÷ 3600). Source: Mosteller RD, N Engl J Med 1987."></p>
@@ -66,7 +66,7 @@
     <h2 data-ar="تحويل الكرياتينين" data-en="Creatinine conversion"></h2>
     <p class="hint" data-ar="تحويل بين mg/dL و µmol/L. معامل التحويل ٨٨٫٤." data-en="Convert between mg/dL and µmol/L. Conversion factor 88.4."></p>
     <div class="grid">
-      <div><label data-ar="القيمة" data-en="Value"></label><input id="cr-v" inputmode="decimal" dir="ltr"  aria-label="الكرياتينين" /></div>
+      <div><label for="cr-v" data-ar="القيمة" data-en="Value"></label><input id="cr-v" inputmode="decimal" dir="ltr" /></div>
       <div><label for="cr-u" data-ar="الوحدة" data-en="Unit"></label><select id="cr-u"><option value="mgdl">mg/dL</option><option value="umol">µmol/L</option></select></div>
     </div>
     <div class="out"><b id="cr-out">—</b><span id="cr-note"></span></div>
@@ -76,8 +76,8 @@
     <h2 data-ar="معدل الترشيح الكلوي (eGFR)" data-en="Estimated GFR (eGFR)"></h2>
     <p class="hint" data-ar="معادلة CKD-EPI 2021 بدون عامل العرق. الكرياتينين بالميلليجرام/ديسيلتر." data-en="CKD-EPI 2021 equation, race-free. Creatinine in mg/dL."></p>
     <div class="grid">
-      <div><label data-ar="السن (سنة)" data-en="Age (years)"></label><input id="g-age" inputmode="numeric" dir="ltr"  aria-label="العمر بالسنوات" /></div>
-      <div><label data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="g-cr" inputmode="decimal" dir="ltr"  aria-label="الكرياتينين" /></div>
+      <div><label for="g-age" data-ar="السن (سنة)" data-en="Age (years)"></label><input id="g-age" inputmode="numeric" dir="ltr" /></div>
+      <div><label for="g-cr" data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="g-cr" inputmode="decimal" dir="ltr" /></div>
       <div><label for="g-sex" data-ar="الجنس" data-en="Sex"></label><select id="g-sex"><option value="f" data-ar="أنثى" data-en="Female"></option><option value="m" data-ar="ذكر" data-en="Male"></option></select></div>
     </div>
     <div class="out"><b id="g-out">—</b><span data-ar="مل/دقيقة/١٫٧٣ م²" data-en="mL/min/1.73 m²"></span></div>
@@ -87,9 +87,9 @@
   <section class="card" id="cockcroft">
     <div class="card-head"><span class="ic">CG</span><div><h2 data-ar="تصفية الكرياتينين (Cockcroft-Gault)" data-en="Creatinine clearance (Cockcroft-Gault)"></h2><p class="hint" data-ar="تقدير تصفية الكرياتينين للبالغين من الكرياتينين والسن والوزن." data-en="Estimated creatinine clearance in adults from creatinine, age and weight."></p></div></div>
     <div class="grid">
-      <div><label data-ar="السن (سنة)" data-en="Age (years)"></label><input id="cg-age" inputmode="numeric" dir="ltr"  aria-label="العمر بالسنوات" /></div>
-      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="cg-w" inputmode="decimal" dir="ltr"  aria-label="الوزن بالكيلوجرام" /></div>
-      <div><label data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="cg-cr" inputmode="decimal" dir="ltr"  aria-label="الكرياتينين" /></div>
+      <div><label for="cg-age" data-ar="السن (سنة)" data-en="Age (years)"></label><input id="cg-age" inputmode="numeric" dir="ltr" /></div>
+      <div><label for="cg-w" data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="cg-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="cg-cr" data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="cg-cr" inputmode="decimal" dir="ltr" /></div>
       <div><label for="cg-sex" data-ar="الجنس" data-en="Sex"></label><select id="cg-sex"><option value="f" data-ar="أنثى" data-en="Female"></option><option value="m" data-ar="ذكر" data-en="Male"></option></select></div>
     </div>
     <div class="out"><b id="cg-out">—</b><span data-ar="مل/دقيقة" data-en="mL/min"></span><p class="interp" id="cg-note"></p></div>
@@ -100,7 +100,7 @@
     <div class="card-head"><span class="ic">Ca</span><div><h2 data-ar="الكالسيوم المصحّح للألبومين" data-en="Albumin-corrected calcium"></h2><p class="hint" data-ar="الكالسيوم الكلي والألبومين بالميلليجرام/ديسيلتر." data-en="Total calcium and albumin in mg/dL."></p></div></div>
     <div class="grid">
       <div><label for="ca-v" data-ar="الكالسيوم الكلي (mg/dL)" data-en="Total calcium (mg/dL)"></label><input id="ca-v" inputmode="decimal" dir="ltr" /></div>
-      <div><label data-ar="الألبومين (g/dL)" data-en="Albumin (g/dL)"></label><input id="ca-alb" inputmode="decimal" dir="ltr"  aria-label="الألبيومين" /></div>
+      <div><label for="ca-alb" data-ar="الألبومين (g/dL)" data-en="Albumin (g/dL)"></label><input id="ca-alb" inputmode="decimal" dir="ltr" /></div>
     </div>
     <div class="out"><b id="ca-out">—</b><span>mg/dL</span></div>
     <p class="eq" data-ar="المعادلة: الكالسيوم المصحّح = الكالسيوم المقاس + ٠٫٨ × (٤٫٠ − الألبومين g/dL). المصدر: Payne RB et al. Br Med J 1973;4:643." data-en="Equation: corrected calcium = measured calcium + 0.8 x (4.0 - albumin g/dL). Source: Payne RB et al. Br Med J 1973;4:643."></p>
@@ -109,9 +109,9 @@
   <section class="card" id="osmol">
     <div class="card-head"><span class="ic">Osm</span><div><h2 data-ar="الأسمولية المحسوبة" data-en="Calculated serum osmolality"></h2><p class="hint" data-ar="الصوديوم mmol/L، الجلوكوز والبولينا mg/dL." data-en="Sodium in mmol/L, glucose and BUN in mg/dL."></p></div></div>
     <div class="grid">
-      <div><label data-ar="الصوديوم (mmol/L)" data-en="Sodium (mmol/L)"></label><input id="os-na" inputmode="decimal" dir="ltr"  aria-label="الصوديوم" /></div>
-      <div><label data-ar="الجلوكوز (mg/dL)" data-en="Glucose (mg/dL)"></label><input id="os-glu" inputmode="decimal" dir="ltr"  aria-label="الجلوكوز" /></div>
-      <div><label data-ar="البولينا BUN (mg/dL)" data-en="BUN (mg/dL)"></label><input id="os-bun" inputmode="decimal" dir="ltr"  aria-label="اليوريا" /></div>
+      <div><label for="os-na" data-ar="الصوديوم (mmol/L)" data-en="Sodium (mmol/L)"></label><input id="os-na" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="os-glu" data-ar="الجلوكوز (mg/dL)" data-en="Glucose (mg/dL)"></label><input id="os-glu" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="os-bun" data-ar="البولينا BUN (mg/dL)" data-en="BUN (mg/dL)"></label><input id="os-bun" inputmode="decimal" dir="ltr" /></div>
     </div>
     <div class="out"><b id="os-out">—</b><span>mOsm/kg</span></div>
     <p class="eq" data-ar="المعادلة: الأسمولية = ٢ × الصوديوم + الجلوكوز ÷ ١٨ + البولينا ÷ ٢٫٨. المصدر: Smithline N, Gardner KD. JAMA 1976;236:1474." data-en="Equation: osmolality = 2 x sodium + glucose / 18 + BUN / 2.8. Source: Smithline N, Gardner KD. JAMA 1976;236:1474."></p>
@@ -120,9 +120,9 @@
   <section class="card" id="gap">
     <div class="card-head"><span class="ic">AG</span><div><h2 data-ar="فجوة الأنيونات" data-en="Anion gap"></h2><p class="hint" data-ar="الصوديوم والكلور والبيكربونات بنفس الوحدة (mmol/L)." data-en="Sodium, chloride and bicarbonate in the same unit (mmol/L)."></p></div></div>
     <div class="grid">
-      <div><label data-ar="الصوديوم (mmol/L)" data-en="Sodium (mmol/L)"></label><input id="ag-na" inputmode="decimal" dir="ltr"  aria-label="الصوديوم" /></div>
-      <div><label data-ar="الكلور (mmol/L)" data-en="Chloride (mmol/L)"></label><input id="ag-cl" inputmode="decimal" dir="ltr"  aria-label="الكلوريد" /></div>
-      <div><label data-ar="البيكربونات (mmol/L)" data-en="Bicarbonate (mmol/L)"></label><input id="ag-hco3" inputmode="decimal" dir="ltr"  aria-label="البيكربونات" /></div>
+      <div><label for="ag-na" data-ar="الصوديوم (mmol/L)" data-en="Sodium (mmol/L)"></label><input id="ag-na" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="ag-cl" data-ar="الكلور (mmol/L)" data-en="Chloride (mmol/L)"></label><input id="ag-cl" inputmode="decimal" dir="ltr" /></div>
+      <div><label for="ag-hco3" data-ar="البيكربونات (mmol/L)" data-en="Bicarbonate (mmol/L)"></label><input id="ag-hco3" inputmode="decimal" dir="ltr" /></div>
     </div>
     <div class="out"><b id="ag-out">—</b><span>mmol/L</span></div>
     <p class="eq" data-ar="المعادلة: فجوة الأنيونات = الصوديوم − (الكلور + البيكربونات). المصدر: Smithline N, Gardner KD. JAMA 1976;236:1474." data-en="Equation: anion gap = sodium - (chloride + bicarbonate). Source: Smithline N, Gardner KD. JAMA 1976;236:1474."></p>
