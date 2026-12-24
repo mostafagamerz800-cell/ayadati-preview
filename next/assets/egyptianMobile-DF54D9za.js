@@ -1,1 +1,0 @@
-function e(e){let t=e.trim().replace(/[٠-٩]/g,e=>String(e.charCodeAt(0)-1632)).replace(/[۰-۹]/g,e=>String(e.charCodeAt(0)-1776)),n=/^(?:0|\+20|0020)(1[0125][0-9]{8})$/.exec(t);return n?`+20${n[1]}`:null}export{e as t};
