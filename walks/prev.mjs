@@ -1,0 +1,17 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 80)));
+await p.goto('http://localhost:8048/preview/index.html?demo=1#/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await settle(p, 4000);
+const info = await p.evaluate(() => ({ landing: !!document.getElementById('landing-screen'), chip: !!document.querySelector('.landing-lang'), text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 60) }));
+await p.evaluate(() => document.querySelector('.landing-lang')?.click());
+await new Promise((r) => setTimeout(r, 1500));
+const en = await p.evaluate(() => ({ dir: document.documentElement.dir, text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 60) }));
+await p.screenshot({ path: '/downloads/preview-en-390.png' });
+await p.goto('http://localhost:8048/preview/calculators.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await new Promise((r) => setTimeout(r, 800));
+const calc = await p.evaluate(() => ({ title: document.getElementById('title')?.textContent, bmi: !!document.getElementById('bmi-out') }));
+console.log(JSON.stringify({ info, en, calc, errs: errs.slice(0, 2) }, null, 1));
+await b.close();

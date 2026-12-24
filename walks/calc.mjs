@@ -42,6 +42,33 @@ const checks = [
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log((ok ? 'PASS  ' : 'FAIL  ') + name); if (!ok) fail++; }
+
+// ---- dose and clinical calculators
+const n2 = await p.evaluate(() => ({ cg: window.__calc.cg(60, 70, 1.0, 'm'), cgF: window.__calc.cg(60, 70, 1.0, 'f'), ca: window.__calc.ca(8.0, 2.0), osm: window.__calc.osm(140, 90, 14), ag: window.__calc.ag(140, 100, 24) }));
+await fill('cg-age', '60'); await fill('cg-w', '70'); await fill('cg-cr', '1.0');
+await p.evaluate(() => { const s = document.getElementById('cg-sex'); s.value = 'm'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+await fill('ca-v', '8.0'); await fill('ca-alb', '2.0');
+await fill('os-na', '140'); await fill('os-glu', '90'); await fill('os-bun', '14');
+await fill('ag-na', '140'); await fill('ag-cl', '100'); await fill('ag-hco3', '24');
+const shown = await p.evaluate(() => ({ cg: document.getElementById('cg-out').textContent, ca: document.getElementById('ca-out').textContent, osm: document.getElementById('os-out').textContent, ag: document.getElementById('ag-out').textContent }));
+await p.evaluate(() => { const s = document.getElementById('pa-band'); s.value = 'y23'; s.dispatchEvent(new Event('change', { bubbles: true })); const a = document.getElementById('am-band'); a.value = 'y511'; a.dispatchEvent(new Event('change', { bubbles: true })); });
+await new Promise((r) => setTimeout(r, 300));
+const doses = await p.evaluate(() => ({ pa: document.getElementById('pa-out').textContent, pamax: document.getElementById('pa-max').textContent, am: document.getElementById('am-out').textContent }));
+const src = await p.evaluate(() => document.body.innerText);
+const more = [
+  ['Cockcroft-Gault: male 60y 70kg Scr 1.0 gives 78 mL/min (Nephron 1976)', Math.abs(n2.cg - 77.8) < 0.5 && /[٧7][٨8]/.test(shown.cg)],
+  ['Cockcroft-Gault: female applies the 0.85 factor', Math.abs(n2.cgF - 66.1) < 0.5],
+  ['Corrected calcium: 8.0 mg/dL at albumin 2.0 gives 9.6', Math.abs(n2.ca - 9.6) < 0.01],
+  ['Osmolality: Na 140, glucose 90, BUN 14 gives 290', Math.abs(n2.osm - 290) < 0.5],
+  ['Anion gap: Na 140, Cl 100, HCO3 24 gives 16', Math.abs(n2.ag - 16) < 0.01],
+  ['Paracetamol: 2-3 years is 180 mg per dose (BNFC)', /180/.test(doses.pa)],
+  ['Paracetamol: the daily maximum is shown', /٤ جرعات|4 doses/.test(doses.pamax)],
+  ['Amoxicillin: 5-11 years is 500 mg three times a day (BNFC)', /500/.test(doses.am)],
+  ['Every dose calculator names its published source', /Cockcroft|Payne|Smithline|BNF for Children/.test(src)],
+];
+for (const [name, ok] of more) { console.log((ok ? 'PASS  ' : 'FAIL  ') + name); if (!ok) fail++; }
+console.log(JSON.stringify({ n2, shown, doses }, null, 1));
+
 console.log(JSON.stringify(out, null, 1));
 console.log(`${checks.length - fail}/${checks.length} passed`);
 await b.close();

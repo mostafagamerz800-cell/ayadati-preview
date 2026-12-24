@@ -1,0 +1,16 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const ctx = await b.createBrowserContext();
+const p = await ctx.newPage();
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1');
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+const reqs = [];
+p.on('response', (r) => reqs.push(r.status() + ' ' + r.url().slice(0, 110)));
+p.on('requestfailed', (r) => reqs.push('FAIL ' + r.url().slice(0, 110) + ' ' + (r.failure()?.errorText || '')));
+p.on('pageerror', (e) => reqs.push('JSERR ' + e.message.slice(0, 120)));
+await p.goto('https://ayadatihalan.com/preview/?demo=1#/directory', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await settle(p, 8000);
+const st = await p.evaluate(() => ({ rootKids: document.getElementById('root')?.children.length, bootHidden: document.getElementById('clinic-boot')?.hidden, text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 100) }));
+await p.screenshot({ path: '/downloads/repro2-iphone-390.png' });
+console.log(JSON.stringify({ st, reqs: reqs.filter((r) => /FAIL|JSERR|^4|^5/.test(r)).slice(0, 12), total: reqs.length }, null, 1));
+await b.close();

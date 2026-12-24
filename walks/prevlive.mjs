@@ -1,0 +1,20 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 80)));
+await p.goto('https://ayadatihalan.com/preview/?demo=1#/', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await settle(p, 5000);
+const ar = await p.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 60));
+await p.evaluate(() => document.querySelector('.landing-lang')?.click());
+await new Promise((r) => setTimeout(r, 1600));
+const en = await p.evaluate(() => ({ dir: document.documentElement.dir, text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 70) }));
+await p.screenshot({ path: '/downloads/preview-live-en-390.png' });
+// the live root must still be the old build
+const p2 = await b.newPage();
+await p2.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p2.goto('https://ayadatihalan.com/', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await settle(p2, 4000);
+const rootInfo = await p2.evaluate(() => ({ hasLangChip: !!document.querySelector('.pf-lang-toggle, .landing-lang'), text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 50) }));
+console.log(JSON.stringify({ ar, en, rootInfo, errs: errs.slice(0, 2) }, null, 1));
+await b.close();

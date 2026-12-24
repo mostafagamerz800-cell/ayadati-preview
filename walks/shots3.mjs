@@ -1,0 +1,20 @@
+import { launch, settle } from './lib.mjs';
+const b = await launch();
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const stamp = process.env.STAMP;
+// clinic page: Arabic first, then English
+await p.goto('http://localhost:8049/index.html?demo=1#/directory/clinic-4rot386rvs?doctor=4ROt386rvshqJJyoxh7VBgxBLgz1', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await settle(p, 5000);
+await p.screenshot({ path: `/downloads/v4-clinic-ar-${stamp}-390.png` });
+await p.evaluate(() => window.pfLang.set('en'));
+await new Promise((r) => setTimeout(r, 1800));
+await p.screenshot({ path: `/downloads/v4-clinic-en-${stamp}-390.png` });
+const bio = await p.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').match(/About the doctor (.{0,90})/) ? RegExp.lastParen || '' : '');
+await p.goto('http://localhost:8049/index.html?demo=1#/join', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await settle(p, 3000);
+await p.evaluate(() => window.pfLang.set('en'));
+await new Promise((r) => setTimeout(r, 1600));
+await p.screenshot({ path: `/downloads/v4-auth-en-${stamp}-390.png` });
+console.log('shots ok');
+await b.close();
