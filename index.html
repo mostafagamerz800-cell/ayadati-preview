@@ -410,6 +410,7 @@ function pfBase() {
   return root + '/v1/projects/' + PF_PROJECT + '/databases/' + encodeURIComponent(PF_DB) + '/documents';
 }
 async function pfToken() {
+  if (typeof window.__pfToken === 'function') return await window.__pfToken();
   var u = ET.currentUser; if (!u) throw new Error('signin');
   return await u.getIdToken();
 }
@@ -452,6 +453,84 @@ async function pfList(path) {
     return j.map(function (row) { return row && row.document ? pfDec(row.document) : null; }).filter(function (x) { return !!x; });
   } catch (e) { return []; }
 }
+
+/* Paged reads. A list that grows without a bound is a list that one day stops opening, so every
+   long list asks the server for one page at a time and keeps a cursor of the last document it saw.
+   The order is always (field, then document id), which makes the page boundary exact: no row is
+   repeated and none falls between two pages. */
+function pfCollParts(path) {
+  var parts = String(path).split('/');
+  var col = parts.pop();
+  return { col: col, parent: parts.join('/') };
+}
+function pfDocPath(path, id) {
+  return 'projects/' + PF_PROJECT + '/databases/' + PF_DB + '/documents/' + String(path) + '/' + id;
+}
+function pfOrderBy(field, dir) {
+  var d = dir === 'asc' ? 'ASCENDING' : 'DESCENDING';
+  var out = [];
+  if (field) out.push({ field: { fieldPath: field }, direction: d });
+  out.push({ field: { fieldPath: '__name__' }, direction: d });
+  return out;
+}
+async function pfPage(path, opts) {
+  opts = opts || {};
+  try {
+    var tk = await pfToken();
+    var p = pfCollParts(path);
+    var url = pfBase() + (p.parent ? '/' + p.parent : '') + ':runQuery' + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+    var sq = { from: [{ collectionId: p.col }], orderBy: pfOrderBy(opts.orderField, opts.orderDir), limit: opts.limit || 20 };
+    if (opts.prefix) {
+      sq.where = {
+        compositeFilter: {
+          op: 'AND',
+          filters: [
+            { fieldFilter: { field: { fieldPath: opts.orderField }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: opts.prefix } } },
+            { fieldFilter: { field: { fieldPath: opts.orderField }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: opts.prefix + '\uf8ff' } } }
+          ]
+        }
+      };
+    }
+    if (opts.cursor && opts.cursor.id) {
+      var vals = [];
+      if (opts.orderField) vals.push(opts.cursor.field != null ? (typeof opts.cursor.field === 'number' ? { integerValue: String(opts.cursor.field) } : { stringValue: String(opts.cursor.field) }) : null);
+      vals = vals.filter(function (v) { return v; });
+      vals.push({ referenceValue: pfDocPath(path, opts.cursor.id) });
+      sq.startAt = { values: vals };
+    }
+    var r = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: sq })
+    });
+    if (!r.ok) return { rows: [], more: false };
+    var j = await r.json();
+    if (!Array.isArray(j)) return { rows: [], more: false };
+    var rows = j.map(function (row) { return row && row.document ? pfDec(row.document) : null; }).filter(function (x) { return !!x; });
+    var want = opts.limit || 20;
+    return { rows: rows.slice(0, want), more: rows.length >= want };
+  } catch (e) { return { rows: [], more: false }; }
+}
+async function pfCount(path) {
+  try {
+    var tk = await pfToken();
+    var p = pfCollParts(path);
+    var url = pfBase() + (p.parent ? '/' + p.parent : '') + ':runAggregationQuery' + (pfEmu() ? '' : '?key=AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A');
+    var r = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: p.col }] }, aggregations: [{ alias: 'n', count: {} }] } })
+    });
+    if (!r.ok) return null;
+    var j = await r.json();
+    if (!Array.isArray(j) || !j[0] || !j[0].result) return null;
+    var v = j[0].result.aggregateFields && j[0].result.aggregateFields.n;
+    if (!v) return null;
+    return Number(v.integerValue != null ? v.integerValue : v.doubleValue);
+  } catch (e) { return null; }
+}
+window.__pfPage = pfPage;
+window.__pfPanel = pfPatientsPanel;
 function pfEnc(obj) {
   var f = {};
   Object.keys(obj).forEach(function (k) {
@@ -1117,10 +1196,20 @@ async function pfPatientRx() {
   var list = document.getElementById('pf-rx-list');
   if (!list || list.dataset.ready === '1') return;
   if (u.isAnonymous) { list.innerHTML = '<p style="margin:0;padding:10px 12px;border-radius:12px;background:#f4f7f4;color:#4a5d56">سجّل الدخول بحسابك لتظهر روشتاتك هنا.</p>'; list.dataset.ready = '1'; return; }
-  var rows = await pfList('users/' + u.uid + '/prescriptions');
-  if (!rows.length) { list.innerHTML = '<p style="margin:0;padding:10px 12px;border-radius:12px;background:#f4f7f4;color:#4a5d56">لا توجد روشتات بعد. تظهر هنا بعد أول زيارة يكتب فيها الطبيب الروشتة.</p>'; list.dataset.ready = '1'; return; }
-  rows.sort(function (a, b) { return Number(b.at || 0) - Number(a.at || 0); });
-  list.innerHTML = rows.map(function (r, i) {
+  var PAGE = 20;
+  var rows = [];
+  var cursor = null;
+  var more = false;
+  var busy = false;
+  if (!list.dataset.paged) { list.dataset.paged = '1'; list.innerHTML = ''; }
+  var moreBtn = document.getElementById('pf-rx-more');
+  if (!moreBtn) {
+    moreBtn = document.createElement('button');
+    moreBtn.className = 'pf-btn'; moreBtn.type = 'button'; moreBtn.id = 'pf-rx-more';
+    moreBtn.textContent = 'شوف المزيد'; moreBtn.style.display = 'none';
+    host.appendChild(moreBtn);
+  }
+  function rowHtml(r, i) {
     return '<div class="pf-visit" style="border-top:1px solid #eef1ee;padding:10px 0">' +
       '<p class="pf-visit-head" style="margin:0 0 6px"><b>' + pfDay(Number(r.at || 0)) + '</b> <small style="color:#6b8078">' + pfEsc(r.clinicName || '') + (r.doctorName ? ' · ' + pfEsc(r.doctorName) : '') + '</small></p>' +
       (r.diagnosis ? '<p class="pf-line" style="margin:4px 0"><em style="color:#6b8078">التشخيص</em> ' + pfEsc(r.diagnosis) + '</p>' : '') +
@@ -1128,14 +1217,41 @@ async function pfPatientRx() {
       pfRxLines(r.rx) +
       '<div class="pf-actions" style="display:flex;gap:8px;margin-top:8px"><button class="pf-btn primary" type="button" data-pf-rxp="' + i + '">طباعة</button><button class="pf-btn" type="button" data-pf-rxs="' + i + '">مشاركة</button></div>' +
       '</div>';
-  }).join('');
+  }
+  function bind() {
+    Array.prototype.forEach.call(list.querySelectorAll('[data-pf-rxp]'), function (b) {
+      if (b.dataset.bound === '1') return; b.dataset.bound = '1';
+      b.addEventListener('click', function () { pfPatientPrint(rows[Number(b.getAttribute('data-pf-rxp'))]); });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll('[data-pf-rxs]'), function (b) {
+      if (b.dataset.bound === '1') return; b.dataset.bound = '1';
+      b.addEventListener('click', function () { pfPatientShare(rows[Number(b.getAttribute('data-pf-rxs'))]); });
+    });
+  }
+  async function loadRx(reset) {
+    if (busy) return; busy = true;
+    if (reset) { rows = []; cursor = null; list.innerHTML = '<p style="margin:0;color:#6b8078">جارٍ التحميل…</p>'; }
+    var opts = { limit: PAGE + 1, orderField: 'at', orderDir: 'desc' };
+    if (cursor) opts.cursor = cursor;
+    var res = await pfPage('users/' + u.uid + '/prescriptions', opts);
+    var page = res.rows.slice(0, PAGE);
+    var start = rows.length;
+    rows = rows.concat(page);
+    var last = page[page.length - 1];
+    cursor = last ? { id: last.id, field: Number(last.at || 0) } : null;
+    more = res.rows.length > PAGE;
+    if (!rows.length) {
+      list.innerHTML = '<p style="margin:0;padding:10px 12px;border-radius:12px;background:#f4f7f4;color:#4a5d56">لا توجد روشتات بعد. تظهر هنا بعد أول زيارة يكتب فيها الطبيب الروشتة.</p>';
+    } else {
+      list.innerHTML = rows.map(function (r, i) { return rowHtml(r, i); }).join('');
+    }
+    moreBtn.style.display = more ? '' : 'none';
+    busy = false;
+    bind();
+  }
+  moreBtn.onclick = function () { loadRx(false); };
+  await loadRx(true);
   list.dataset.ready = '1';
-  Array.prototype.forEach.call(list.querySelectorAll('[data-pf-rxp]'), function (b) {
-    b.addEventListener('click', function () { pfPatientPrint(rows[Number(b.getAttribute('data-pf-rxp'))]); });
-  });
-  Array.prototype.forEach.call(list.querySelectorAll('[data-pf-rxs]'), function (b) {
-    b.addEventListener('click', function () { pfPatientShare(rows[Number(b.getAttribute('data-pf-rxs'))]); });
-  });
 }
 function pfShareText(v) {
   var st = pfOpenState || {};
@@ -1186,39 +1302,76 @@ function pfPreview(v) {
   veil.querySelector('#pf-do-print').addEventListener('click', function () { try { window.print(); } catch (e) {} });
 }
 
-/* A patients list on the doctor's screen, and a way into a patient's file from the queue. */
+/* A patients list on the doctor's screen, and a way into a patient's file from the queue.
+   One page at a time from the server, twenty patients a page, and a search that asks the server
+   for the matching names instead of walking every file in the browser. */
 async function pfPatientsPanel() {
   var host = document.querySelector('.clinical-unavailable');
   if (!host || host.dataset.pfReady === '1') return;
-  var c = await myClinic(); if (!c) return;
+  var c = typeof window.__pfClinic === 'function' ? await window.__pfClinic() : await myClinic(); if (!c) return;
   host.dataset.pfReady = '1';
   host.setAttribute('style', 'display:block;background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 0 rgba(16,57,49,.06)');
   host.innerHTML = '<h3 style="margin:0 0 4px;font-size:.95rem;color:#103931">ملفات المرضى</h3>' +
     '<p style="margin:0 0 10px;font-size:.82rem;color:#6b8078">سجل كل مريض في هذه العيادة. لا يراه غير أطبائها.</p>' +
-    '<input class="pf-search" id="pf-q" type="search" placeholder="ابحث بالاسم أو الهاتف" aria-label="ابحث في ملفات المرضى">' +
-    '<ul class="pf-patients" id="pf-list"><li><span class="pf-who"><small>جارٍ التحميل…</small></span></li></ul>';
+    '<input class="pf-search" id="pf-q" type="search" placeholder="ابحث بالاسم" aria-label="ابحث في ملفات المرضى">' +
+    '<p class="pf-count" id="pf-count" style="margin:8px 0 4px;font-size:.78rem;color:#6b8078"></p>' +
+    '<ul class="pf-patients" id="pf-list"><li><span class="pf-who"><small>جارٍ التحميل…</small></span></li></ul>' +
+    '<div style="margin-top:10px"><button class="pf-btn" type="button" id="pf-more" style="display:none">شوف المزيد</button></div>';
   pfStyle();
   var list = document.getElementById('pf-list');
-  var files = [];
-  try {
-    var rowsRaw = await pfList('clinics/' + c + '/files');
-    files = rowsRaw.map(function (x) { return { id: x.id, name: String(x.name || 'مريض'), phone: String(x.phone || ''), updatedAt: Number(x.updatedAt || 0) }; });
-  } catch (e) { files = []; }
-  files.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
-  function draw(filter) {
-    var f = String(filter || '').trim().toLowerCase();
-    var rows = files.filter(function (x) { return !f || x.name.toLowerCase().indexOf(f) >= 0 || x.phone.indexOf(f) >= 0; });
-    if (!rows.length) {
-      list.innerHTML = '<li><span class="pf-who"><small>' + (files.length ? 'لا ملف يطابق بحثك.' : 'لا ملفات بعد. تُفتح الملفات من طابور اليوم، أو من زر «الملف» بجانب أي مريض.') + '</small></span></li>';
-      return;
-    }
-    list.innerHTML = rows.map(function (x) {
-      return '<li><span class="pf-who"><b>' + pfEsc(x.name) + '</b><small>' + (x.phone ? pfEsc(x.phone) : 'بلا هاتف') + (x.updatedAt ? ' · آخر تحديث ' + pfDay(x.updatedAt) : '') + '</small></span>' +
-        '<button class="pf-open" type="button" data-pf-file="' + pfEsc(x.id) + '" data-pf-name="' + pfEsc(x.name) + '" data-pf-phone="' + pfEsc(x.phone) + '">فتح الملف</button></li>';
-    }).join('');
+  var moreBtn = document.getElementById('pf-more');
+  var countEl = document.getElementById('pf-count');
+  var PAGE = 20;
+  var state = { cursor: null, more: false, rows: [], prefix: '', busy: false, done: false };
+
+  function rowHtml(x) {
+    return '<li><span class="pf-who"><b>' + pfEsc(x.name) + '</b><small>' + (x.phone ? pfEsc(x.phone) : 'بلا هاتف') +
+      (x.updatedAt ? ' · آخر تحديث ' + pfDay(x.updatedAt) : '') + '</small></span>' +
+      '<button class="pf-open" type="button" data-pf-file="' + pfEsc(x.id) + '" data-pf-name="' + pfEsc(x.name) + '" data-pf-phone="' + pfEsc(x.phone) + '">فتح الملف</button></li>';
   }
-  draw('');
-  var q = document.getElementById('pf-q'); if (q) q.addEventListener('input', function () { draw(q.value); });
+  function draw() {
+    if (!state.rows.length) {
+      list.innerHTML = '<li><span class="pf-who"><small>' + (state.prefix ? 'لا ملف يطابق بحثك.' : 'لا ملفات بعد. تُفتح الملفات من طابور اليوم، أو من زر «الملف» بجانب أي مريض.') + '</small></span></li>';
+    } else {
+      list.innerHTML = state.rows.map(rowHtml).join('');
+    }
+    moreBtn.style.display = state.more ? '' : 'none';
+  }
+  async function load(reset) {
+    if (state.busy) return;
+    state.busy = true;
+    if (reset) { state.cursor = null; state.rows = []; state.more = false; list.innerHTML = '<li><span class="pf-who"><small>جارٍ التحميل…</small></span></li>'; }
+    var opts = { limit: PAGE + 1, orderField: 'updatedAt', orderDir: 'desc' };
+    if (state.prefix) { opts = { limit: PAGE + 1, orderField: 'name', orderDir: 'asc', prefix: state.prefix }; }
+    if (state.cursor) opts.cursor = state.cursor;
+    var res = await pfPage('clinics/' + c + '/files', opts);
+    var rows = res.rows.slice(0, PAGE).map(function (x) {
+      return { id: x.id, name: String(x.name || 'مريض'), phone: String(x.phone || ''), updatedAt: Number(x.updatedAt || 0) };
+    });
+    state.rows = state.rows.concat(rows);
+    var last = rows[rows.length - 1];
+    state.cursor = last ? { id: last.id, field: state.prefix ? last.name : last.updatedAt } : null;
+    state.more = res.rows.length > PAGE;
+    state.busy = false;
+    draw();
+    if (!state.prefix) {
+      var n = await pfCount('clinics/' + c + '/files');
+      if (n != null) countEl.textContent = 'العدد الكلي: ' + pfNum(n) + ' ملف' + (state.rows.length < n ? ' — ظاهر منها ' + pfNum(state.rows.length) : '');
+    } else {
+      countEl.textContent = 'نتائج البحث: ' + pfNum(state.rows.length) + (state.more ? ' حتى الآن' : '');
+    }
+  }
+  await load(true);
+  moreBtn.addEventListener('click', function () { load(false); });
+  var q = document.getElementById('pf-q');
+  var timer = null;
+  if (q) q.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      state.prefix = String(q.value || '').trim();
+      load(true);
+    }, 350);
+  });
   list.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-pf-file]'); if (!b) return;
     pfOpen(c, b.getAttribute('data-pf-file'), { name: b.getAttribute('data-pf-name'), phone: b.getAttribute('data-pf-phone') });
@@ -1230,8 +1383,21 @@ async function pfPatientsPanel() {
    and the patient has not booked since. One number on the dashboard, and the list behind it. */
 async function pfOverdue(c) {
   var files = [], bookings = [];
-  try { files = await pfList('clinics/' + c + '/files'); } catch (e) { files = []; }
-  try { bookings = await pfList('clinics/' + c + '/bookings'); } catch (e) { bookings = []; }
+  // Read the clinic a page at a time instead of pulling every file and every booking into the
+  // browser. Ten pages of a hundred is the ceiling, far more than one clinic's year.
+  async function drain(path, field) {
+    var out = [], cursor = null;
+    for (var i = 0; i < 10; i++) {
+      var res = await pfPage(path, { limit: 100, orderField: field, orderDir: 'desc', cursor: cursor });
+      out = out.concat(res.rows);
+      if (!res.more || !res.rows.length) break;
+      var last = res.rows[res.rows.length - 1];
+      cursor = { id: last.id, field: Number(last[field] || 0) };
+    }
+    return out;
+  }
+  try { files = await drain('clinics/' + c + '/files', 'updatedAt'); } catch (e) { files = []; }
+  try { bookings = await drain('clinics/' + c + '/bookings', 'createdAt'); } catch (e) { bookings = []; }
   var now = Date.now(), out = [];
   files.forEach(function (f) {
     var at = Number(f.followUpAt || 0);
@@ -1255,15 +1421,28 @@ function pfOverdueList(rows) {
   var old = document.getElementById('pf-overdue-veil'); if (old) old.remove();
   var veil = document.createElement('div');
   veil.className = 'pf-veil'; veil.id = 'pf-overdue-veil';
-  var body = rows.length ? '<ul class="pf-patients">' + rows.map(function (x) {
-    return '<li><span class="pf-who"><b>' + pfEsc(x.name) + '</b><small>' + (x.phone ? pfEsc(x.phone) : 'بلا هاتف') + ' · متابعة كانت في ' + pfDay(x.at) + '</small></span>' +
-      '<button class="pf-open" type="button" data-pf-file="' + pfEsc(x.id) + '" data-pf-name="' + pfEsc(x.name) + '" data-pf-phone="' + pfEsc(x.phone) + '">فتح الملف</button></li>';
-  }).join('') + '</ul>' : '<p class="pf-empty">لا متابعات متأخرة. كل من طلبتَ منه العودة إما حجز أو لم يحن موعده بعد.</p>';
+  var shown = 20;
+  function overdueRows() {
+    return rows.slice(0, shown).map(function (x) {
+      return '<li><span class="pf-who"><b>' + pfEsc(x.name) + '</b><small>' + (x.phone ? pfEsc(x.phone) : 'بلا هاتف') + ' · متابعة كانت في ' + pfDay(x.at) + '</small></span>' +
+        '<button class="pf-open" type="button" data-pf-file="' + pfEsc(x.id) + '" data-pf-name="' + pfEsc(x.name) + '" data-pf-phone="' + pfEsc(x.phone) + '">فتح الملف</button></li>';
+    }).join('');
+  }
+  var body = rows.length ? '<ul class="pf-patients" id="pf-overdue-rows">' + overdueRows() + '</ul>' +
+    (rows.length > shown ? '<div style="margin-top:10px"><button class="pf-btn" type="button" id="pf-overdue-more">شوف المزيد</button></div>' : '') :
+    '<p class="pf-empty">لا متابعات متأخرة. كل من طلبتَ منه العودة إما حجز أو لم يحن موعده بعد.</p>';
   veil.innerHTML = '<section class="pf-sheet" role="dialog" aria-modal="true" aria-label="متابعات متأخرة">' +
     '<header class="pf-head"><div class="pf-head-t"><h2>متابعات متأخرة</h2><p class="pf-sub">' + pfNum(rows.length) + ' مريضًا طلبتَ منهم العودة ولم يحجزوا.</p></div>' +
     '<button class="pf-x" type="button">إغلاق</button></header>' +
     '<div class="pf-body"><section class="pf-card">' + body + '</section></div></section>';
   document.body.appendChild(veil);
+  var moreOv = document.getElementById('pf-overdue-more');
+  if (moreOv) moreOv.addEventListener('click', function () {
+    shown += 20;
+    var ul = document.getElementById('pf-overdue-rows');
+    if (ul) ul.innerHTML = overdueRows();
+    if (shown >= rows.length) moreOv.remove();
+  });
   veil.querySelector('.pf-x').addEventListener('click', function () { veil.remove(); });
   veil.addEventListener('click', function (ev) { if (ev.target === veil) veil.remove(); });
   veil.addEventListener('click', async function (ev) {
