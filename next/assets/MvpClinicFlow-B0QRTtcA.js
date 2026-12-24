@@ -1,1 +1,0 @@
-export{n as PatientMvpStatus,r as ReceptionMvpPanel}from"./App-Skww6N5m.js";
