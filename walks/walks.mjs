@@ -161,8 +161,8 @@ for (const [hash, walk] of [['#/join', 'auth-join'], ['#/patient', 'auth-signin'
   await page.close();
 }
 
-// 7. landing.html and the two standalone previews
-for (const [path, walk, needle] of [['/landing.html', 'landing-page', 'عيادتي حالًا'], ['/admin.html', 'admin-preview', 'محاسبة المنصة'], ['/accounting.html', 'accounting-preview', 'محاسبة العيادة']]) {
+// 7. landing.html (the two standalone previews are gone: their numbers were hardcoded)
+for (const [path, walk, needle] of [['/landing.html', 'landing-page', 'عيادتي حالًا']]) {
   const { page } = await openPage(browser, 'phone', BASE, path);
   const txt = await page.evaluate(() => document.body.innerText);
   await shot(page, OUT, `${walk}-phone`);
