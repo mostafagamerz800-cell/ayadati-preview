@@ -2,7 +2,7 @@ import { launch } from './lib.mjs';
 const b = await launch();
 const p = await b.newPage();
 await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-await p.goto('http://localhost:8067/calculators.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
+await p.goto('http://localhost:8065/calculators.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
 await new Promise((r) => setTimeout(r, 800));
 const fill = async (id, v) => p.evaluate((i, x) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
 await fill('bmi-w', '70'); await fill('bmi-h', '175'); await fill('bsa-w', '70'); await fill('bsa-h', '175');
