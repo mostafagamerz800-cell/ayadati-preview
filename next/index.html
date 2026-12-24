@@ -31,7 +31,13 @@
           for(var i=0;i<styles.length;i++)if(styles[i].getAttribute('data-ready')!=='true')return;
           if(!mounted)return;
           clearTimeout(timer);finished=true;
-          var shell=el('clinic-boot'),root=el('root');if(shell)shell.hidden=true;if(root)root.hidden=false;
+          /* Swap only once React has actually drawn something, and only on the next frame, so the
+             hand-over never shows an empty page between the static screen and the app. */
+          var root=el('root');
+          if(!root||root.children.length===0){setTimeout(show,80);return;}
+          requestAnimationFrame(function(){requestAnimationFrame(function(){
+            var shell=el('clinic-boot');if(root)root.hidden=false;if(shell)shell.hidden=true;
+          });});
         }
         window.__clinicBoot={
           appReady:function(){mounted=true;show()},
