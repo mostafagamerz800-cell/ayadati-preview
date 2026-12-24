@@ -2439,5 +2439,48 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 })();
 </script>
 
+<script id="pf-i18n">
+(function(){
+  var D={"map": {"اكتب بريد إلكتروني صحيح.": "Enter a valid email address.", "اكتب كلمة مرور من ٦ أحرف على الأقل.": "Enter a password of at least 6 characters.", "اختر المحافظة والمركز الذي تسكن فيهما.": "Choose the governorate and district you live in.", "عيادتي حالًا": "Ayadati Halan", "استكشف العيادة": "Explore the clinic", "رعاية أقرب. يوم أهدى.": "Closer care. A calmer day.", "مساحة بسيطة،": "A simple space,", "لرعاية أفضل.": "for better care.", "عيادتك ومواعيدك في مكان واحد.": "Your clinic and appointments in one place.", "من الحجز الأول إلى متابعة دورك.": "From the first booking to following your turn.", "تفاصيل أقل.": "Fewer details.", "اهتمام أكبر.": "More attention.", "الدخول إلى عيادتي حالًا": "Sign in to Ayadati Halan", "تغيير البوابة": "Change portal", "نوع الدخول": "Portal", "تسجيل الدخول": "Sign in", "حساب جديد": "New account", "أهلًا بك في عيادتي حالًا": "Welcome to Ayadati Halan", "نبدأ بخطوة بسيطة.": "Start with one simple step.", "أدخل بياناتك لإنشاء حساب مريض.": "Enter your details to create a patient account.", "ادخل إلى حسابك وأكمل يومك.": "Sign in to your account and get on with your day.", "طبيب": "Doctor", "استقبال": "Reception", "المتابعة باستخدام": "Continue with", "أو بالبريد الإلكتروني": "or with email", "الاسم الكامل": "Full name", "اختياري": "Optional", "اسمك الكامل": "Your full name", "المحافظة": "Governorate", "اختر المحافظة": "Choose a governorate", "المركز": "District", "اختر المركز": "Choose a district", "اختر المحافظة أولًا": "Choose a governorate first", "البريد الإلكتروني": "Email", "كلمة المرور": "Password", "٦ أحرف على الأقل": "At least 6 characters", "إخفاء كلمة المرور": "Hide password", "إظهار كلمة المرور": "Show password", "جارٍ إنشاء الحساب...": "Creating the account…", "جارٍ تسجيل الدخول...": "Signing in…", "إنشاء حساب": "Create account", "نسيت كلمة المرور؟": "Forgot your password?", "ليس لديك عيادة مسجّلة؟": "No clinic registered yet?", "سجّل عيادتك وافتح بوابة الدكتور": "Register your clinic and open the doctor portal", "لديك حساب بالفعل؟": "Already have an account?", "ليس لديك حساب؟": "No account yet?", "سجّل الدخول": "Sign in", "أنشئ حسابًا جديدًا": "Create a new account", "اهتمام بك في كل خطوة.": "Attention at every step.", "سجّل الدخول أولًا.": "Sign in first.", "جارٍ الاتصال بـ Google...": "Connecting to Google…", "بوابة المريض": "Patient portal", "بوابة الدكتور": "Doctor portal", "بوابة الاستقبال": "Reception portal", "سعر الكشف": "Consultation fee", "الهاتف": "Phone", "الدخول مرتبط بعضوية فريق العيادة. اختيار البوابة أو إنشاء حساب مريض لا يمنح صلاحية دخول العيادة.": "Signing in follows clinic-team membership. Choosing a portal or creating a patient account does not grant clinic access."}, "rules": [["^محاولات دخول كثيرة على هذا الحساب من هذا الجهاز\\\\. حاول مرة أخرى بعد (.+) دقيقة\\\\.$", "Too many sign-in attempts on this account from this device. Try again in {1} minutes."], ["^تعذّر تسجيل الدخول\\\\. محاولات كثيرة، فالحساب مقفل على هذا الجهاز لمدة (.+) دقيقة\\\\.$", "Sign-in failed. Too many attempts, so the account is locked on this device for {1} minutes."], ["^تم إنشاء الحساب\\\\. أرسلنا رسالة تأكيد إلى (.+)\\\\. إن لم تجدها في الوارد، ابحث في مجلد الرسائل غير المرغوب فيها\\\\. جارٍ فتح بوابتك\\\\.\\\\.\\\\.$", "The account is created. We sent a confirmation email to {1}. If you cannot find it, check the spam folder. Opening your portal…"]]};
+  var MAP=D.map, RULES=D.rules.map(function(r){return [new RegExp(r[0]), r[1]];});
+  function tr(s){
+    if(!s) return null;
+    var k=s.trim();
+    if(!k) return null;
+    if(Object.prototype.hasOwnProperty.call(MAP,k)) return MAP[k];
+    for(var i=0;i<RULES.length;i++){ var m=k.match(RULES[i][0]); if(m){ var out=RULES[i][1]; for(var j=1;j<m.length;j++) out=out.replace('{'+j+'}', m[j]); return out; } }
+    return null;
+  }
+  function en(){ return document.documentElement.dataset.lang==='en' || document.documentElement.lang==='en'; }
+  function walk(node){
+    if(node.nodeType===3){
+      var t=node.nodeValue;
+      if(en()){ var r=tr(t); if(r!==null){ if(node.__ar===undefined) node.__ar=t; node.nodeValue=t.replace(t.trim(), r); } }
+      else if(node.__ar!==undefined){ node.nodeValue=node.__ar; delete node.__ar; }
+      return;
+    }
+    if(node.nodeType===1){
+      if(node.tagName==='SCRIPT'||node.tagName==='STYLE') return;
+      if(node.getAttribute && node.getAttribute('dir')){
+        if(en()){ if(node.getAttribute('dir')==='rtl'){ node.setAttribute('data-ar-dir','rtl'); node.setAttribute('dir','ltr'); } }
+        else if(node.hasAttribute('data-ar-dir')){ node.setAttribute('dir', node.getAttribute('data-ar-dir')); node.removeAttribute('data-ar-dir'); }
+      }
+      var attrs=['placeholder','aria-label','title','alt'];
+      for(var i=0;i<attrs.length;i++){
+        var v=node.getAttribute(attrs[i]); if(!v) continue;
+        var k='data-ar-'+attrs[i];
+        if(en()){ var r2=tr(v); if(r2!==null){ if(!node.hasAttribute(k)) node.setAttribute(k,v); node.setAttribute(attrs[i], r2); } }
+        else if(node.hasAttribute(k)){ node.setAttribute(attrs[i], node.getAttribute(k)); node.removeAttribute(k); }
+      }
+      for(var c=node.firstChild;c;c=c.nextSibling) walk(c);
+    }
+  }
+  function apply(){ if(!en()) { walk(document.body); return; } walk(document.body); }
+  var timer=null;
+  function schedule(){ if(timer) return; timer=setTimeout(function(){ timer=null; apply(); }, 60); }
+  window.addEventListener('pf-lang', function(){ setTimeout(apply, 30); });
+  document.addEventListener('DOMContentLoaded', function(){ schedule(); try{ new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true}); }catch(e){} });
+})();
+</script>
 </body>
 </html>
