@@ -7,7 +7,7 @@ window.PF_ENV=(function(){
   var live={project:'ayadati-halan-site',db:'(default)',key:'AIzaSyD8ugMGKT2g-Z2tOBvIKHim7R-FwLaU0Xo',auth:'ayadati-halan-site.firebaseapp.com',storage:'ayadati-halan-site.firebasestorage.app',sender:'198592345670',app:'1:198592345670:web:bfb5edfb1e3ed00a683c47'};
   var demo={project:'calm-plate-hkm2h',db:'ai-studio-remixremixayadat-d7b900d3-3da9-4bcf-a6c7-9461f16a89e0',key:'AIzaSyBIDxmLw7IlaCZNnCtcD2uOq6wZIRGzP7A',auth:'calm-plate-hkm2h.firebaseapp.com',storage:'calm-plate-hkm2h.firebasestorage.app',sender:'907516685532',app:'1:907516685532:web:d617614016dab7bc201819'};
   var q=String(location.search||'');
-  var isDemo=/[?&]demo=1(&|$)/.test(q)||/^\/demo(\/|$)/.test(String(location.pathname||''))||/^demo\./.test(String(location.hostname||''));
+  var isDemo=/[?&]demo=1(&|$)/.test(q)||/^\/demo(\/|$)/.test(String(location.pathname||''))||/^\/preview(\/|$)/.test(String(location.pathname||''))||/^demo\./.test(String(location.hostname||''));
   var isEmu=/[?&]emu=1(&|$)/.test(q);
   var c=(isDemo||isEmu)?demo:live;
   c.demo=!!isDemo; c.emu=isEmu;
