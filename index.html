@@ -2075,7 +2075,8 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
         var wide = bb.width / bb.height > 1.25;
         var host = svg.closest('button, a');
         var label = host ? ((host.textContent || '') + ' ' + (host.getAttribute('aria-label') || '')) : '';
-        var word = /\b(back|next|previous|continue|forward)\b/i.test(label);
+        var cls = host ? String(host.className || '') : '';
+        var word = /\b(back|next|previous|continue|forward)\b/i.test(label) || /back/i.test(cls);
         if (wide || word) svg.style.transform = en ? 'scaleX(-1)' : '';
       } catch(e){}
     }
