@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>حاسبات طبية | عيادتي حالًا</title>
+<meta name="robots" content="noindex" />
+<style>
+  :root{--ink:#143c32;--paper:#f6f7f4;--card:#fffefa;--line:#dce3d7;--muted:#5d7268;--accent:#1f6251;--gold:#ae8735}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.75 Tajawal,Tahoma,Arial,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+  header h1{font-size:1.05rem;margin:0}
+  .row{display:flex;gap:8px;align-items:center}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;min-height:40px}
+  button.primary{background:var(--accent);color:#fffefa;border-color:var(--accent)}
+  main{max-width:760px;margin:0 auto;padding:16px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px}
+  h2{font-size:1rem;margin:0 0 4px}
+  .hint{color:var(--muted);font-size:.85rem;margin:0 0 12px}
+  label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .out{margin-top:12px;padding:12px 14px;border-radius:14px;background:#eef4ef;border:1px solid #d6e5db}
+  .out b{font-size:1.9rem;display:block;line-height:1.25;font-weight:800;letter-spacing:-.01em}
+  .card-head{display:flex;gap:12px;align-items:flex-start;margin:0 0 6px}
+  .ic{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#e7efe9;color:#1f6251;font-weight:800;font-size:.8rem}
+  .interp{margin:6px 0 0;font-size:.85rem;color:var(--muted)}
+  .eq{font-size:.8rem;color:var(--muted);margin-top:8px}
+  .warn{font-size:.8rem;color:#7a4a12;background:#fdf4e3;border:1px solid #f0dfc0;border-radius:12px;padding:10px 12px;margin:0 0 14px}
+  .err{color:#8a2b2b;font-size:.85rem;margin-top:8px}
+  @media (max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">حاسبات طبية</h1>
+  <div class="row">
+    <button type="button" id="lang" aria-label="Switch to English">EN</button>
+    <button type="button" id="back">رجوع</button>
+  </div>
+</header>
+<main>
+  <p class="warn" id="disclaimer"></p>
+  <section id="bmi">
+    <h2 data-ar="مؤشر كتلة الجسم" data-en="Body mass index (BMI)"></h2>
+    <p class="hint" data-ar="الوزن بالكيلوجرام والطول بالسنتيمتر." data-en="Weight in kilograms, height in centimetres."></p>
+    <div class="grid">
+      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bmi-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bmi-h" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="bmi-out">—</b><span id="bmi-cat"></span></div>
+    <p class="eq" data-ar="مؤشر كتلة الجسم = الوزن بالكيلوجرام ÷ مربع الطول بالمتر. التصنيف حسب منظمة الصحة العالمية." data-en="BMI = weight in kilograms ÷ height in metres squared. Categories per the World Health Organization."></p>
+  </section>
+  <section id="bsa">
+    <h2 data-ar="مساحة سطح الجسم (BSA)" data-en="Body surface area (BSA)"></h2>
+    <p class="hint" data-ar="معادلة Mosteller. النتيجة بالمتر المربع." data-en="Mosteller formula. Result in square metres."></p>
+    <div class="grid">
+      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="bsa-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الطول (سم)" data-en="Height (cm)"></label><input id="bsa-h" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="bsa-out">—</b><span data-ar="م²" data-en="m²"></span></div>
+    <p class="eq" data-ar="مساحة سطح الجسم بالمتر المربع = الجذر التربيعي لـ(الطول بالسنتيمتر × الوزن بالكيلوجرام ÷ ٣٦٠٠). المصدر: Mosteller RD، N Engl J Med 1987." data-en="BSA in square metres = square root of (height in centimetres × weight in kilograms ÷ 3600). Source: Mosteller RD, N Engl J Med 1987."></p>
+  </section>
+  <section id="creat">
+    <h2 data-ar="تحويل الكرياتينين" data-en="Creatinine conversion"></h2>
+    <p class="hint" data-ar="تحويل بين mg/dL و µmol/L. معامل التحويل ٨٨٫٤." data-en="Convert between mg/dL and µmol/L. Conversion factor 88.4."></p>
+    <div class="grid">
+      <div><label data-ar="القيمة" data-en="Value"></label><input id="cr-v" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الوحدة" data-en="Unit"></label><select id="cr-u"><option value="mgdl">mg/dL</option><option value="umol">µmol/L</option></select></div>
+    </div>
+    <div class="out"><b id="cr-out">—</b><span id="cr-note"></span></div>
+    <p class="eq" data-ar="للتحويل من mg/dL إلى µmol/L اضرب القيمة في ٨٨٫٤، وللتحويل العكسي اقسم على ٨٨٫٤ (الوزن الجزيئي للكرياتينين ١١٣٫١٢)." data-en="To convert mg/dL to µmol/L multiply by 88.4; to convert back divide by 88.4 (creatinine molecular weight 113.12)."></p>
+  </section>
+  <section id="egfr">
+    <h2 data-ar="معدل الترشيح الكلوي (eGFR)" data-en="Estimated GFR (eGFR)"></h2>
+    <p class="hint" data-ar="معادلة CKD-EPI 2021 بدون عامل العرق. الكرياتينين بالميلليجرام/ديسيلتر." data-en="CKD-EPI 2021 equation, race-free. Creatinine in mg/dL."></p>
+    <div class="grid">
+      <div><label data-ar="السن (سنة)" data-en="Age (years)"></label><input id="g-age" inputmode="numeric" dir="ltr" /></div>
+      <div><label data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="g-cr" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الجنس" data-en="Sex"></label><select id="g-sex"><option value="f" data-ar="أنثى" data-en="Female"></option><option value="m" data-ar="ذكر" data-en="Male"></option></select></div>
+    </div>
+    <div class="out"><b id="g-out">—</b><span data-ar="مل/دقيقة/١٫٧٣ م²" data-en="mL/min/1.73 m²"></span></div>
+    <p class="eq" data-ar="معادلة CKD-EPI 2021: تُحسب من الكرياتينين والسن والجنس، بدون عامل العرق. للأنثى يُضرب الناتج في ١٫٠١٢، وللذكر لا يُضاف شيء. المصدر: Inker LA et al، N Engl J Med 2021." data-en="CKD-EPI 2021: computed from creatinine, age and sex, with no race term. For women the result is multiplied by 1.012; for men nothing is added. Source: Inker LA et al, N Engl J Med 2021."></p>
+  </section>
+
+  <section class="card" id="cockcroft">
+    <div class="card-head"><span class="ic">CG</span><div><h2 data-ar="تصفية الكرياتينين (Cockcroft-Gault)" data-en="Creatinine clearance (Cockcroft-Gault)"></h2><p class="hint" data-ar="تقدير تصفية الكرياتينين للبالغين من الكرياتينين والسن والوزن." data-en="Estimated creatinine clearance in adults from creatinine, age and weight."></p></div></div>
+    <div class="grid">
+      <div><label data-ar="السن (سنة)" data-en="Age (years)"></label><input id="cg-age" inputmode="numeric" dir="ltr" /></div>
+      <div><label data-ar="الوزن (كجم)" data-en="Weight (kg)"></label><input id="cg-w" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الكرياتينين (mg/dL)" data-en="Creatinine (mg/dL)"></label><input id="cg-cr" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الجنس" data-en="Sex"></label><select id="cg-sex"><option value="f" data-ar="أنثى" data-en="Female"></option><option value="m" data-ar="ذكر" data-en="Male"></option></select></div>
+    </div>
+    <div class="out"><b id="cg-out">—</b><span data-ar="مل/دقيقة" data-en="mL/min"></span><p class="interp" id="cg-note"></p></div>
+    <p class="eq" data-ar="المعادلة: تصفية الكرياتينين = (١٤٠ − السن) × الوزن بالكيلوجرام ÷ (٧٢ × الكرياتينين mg/dL)، وتُضرب في ٠٫٨٥ للأنثى. المصدر: Cockcroft DW, Gault MH. Nephron 1976;16:31–41." data-en="Equation: CrCl = (140 − age) × weight (kg) ÷ (72 × creatinine mg/dL), multiplied by 0.85 for women. Source: Cockcroft DW, Gault MH. Nephron 1976;16:31-41."></p>
+  </section>
+
+  <section class="card" id="calcium">
+    <div class="card-head"><span class="ic">Ca</span><div><h2 data-ar="الكالسيوم المصحّح للألبومين" data-en="Albumin-corrected calcium"></h2><p class="hint" data-ar="الكالسيوم الكلي والألبومين بالميلليجرام/ديسيلتر." data-en="Total calcium and albumin in mg/dL."></p></div></div>
+    <div class="grid">
+      <div><label data-ar="الكالسيوم الكلي (mg/dL)" data-en="Total calcium (mg/dL)"></label><input id="ca-v" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الألبومين (g/dL)" data-en="Albumin (g/dL)"></label><input id="ca-alb" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="ca-out">—</b><span>mg/dL</span></div>
+    <p class="eq" data-ar="المعادلة: الكالسيوم المصحّح = الكالسيوم المقاس + ٠٫٨ × (٤٫٠ − الألبومين g/dL). المصدر: Payne RB et al. Br Med J 1973;4:643." data-en="Equation: corrected calcium = measured calcium + 0.8 x (4.0 - albumin g/dL). Source: Payne RB et al. Br Med J 1973;4:643."></p>
+  </section>
+
+  <section class="card" id="osmol">
+    <div class="card-head"><span class="ic">Osm</span><div><h2 data-ar="الأسمولية المحسوبة" data-en="Calculated serum osmolality"></h2><p class="hint" data-ar="الصوديوم mmol/L، الجلوكوز والبولينا mg/dL." data-en="Sodium in mmol/L, glucose and BUN in mg/dL."></p></div></div>
+    <div class="grid">
+      <div><label data-ar="الصوديوم (mmol/L)" data-en="Sodium (mmol/L)"></label><input id="os-na" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الجلوكوز (mg/dL)" data-en="Glucose (mg/dL)"></label><input id="os-glu" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="البولينا BUN (mg/dL)" data-en="BUN (mg/dL)"></label><input id="os-bun" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="os-out">—</b><span>mOsm/kg</span></div>
+    <p class="eq" data-ar="المعادلة: الأسمولية = ٢ × الصوديوم + الجلوكوز ÷ ١٨ + البولينا ÷ ٢٫٨. المصدر: Smithline N, Gardner KD. JAMA 1976;236:1474." data-en="Equation: osmolality = 2 x sodium + glucose / 18 + BUN / 2.8. Source: Smithline N, Gardner KD. JAMA 1976;236:1474."></p>
+  </section>
+
+  <section class="card" id="gap">
+    <div class="card-head"><span class="ic">AG</span><div><h2 data-ar="فجوة الأنيونات" data-en="Anion gap"></h2><p class="hint" data-ar="الصوديوم والكلور والبيكربونات بنفس الوحدة (mmol/L)." data-en="Sodium, chloride and bicarbonate in the same unit (mmol/L)."></p></div></div>
+    <div class="grid">
+      <div><label data-ar="الصوديوم (mmol/L)" data-en="Sodium (mmol/L)"></label><input id="ag-na" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="الكلور (mmol/L)" data-en="Chloride (mmol/L)"></label><input id="ag-cl" inputmode="decimal" dir="ltr" /></div>
+      <div><label data-ar="البيكربونات (mmol/L)" data-en="Bicarbonate (mmol/L)"></label><input id="ag-hco3" inputmode="decimal" dir="ltr" /></div>
+    </div>
+    <div class="out"><b id="ag-out">—</b><span>mmol/L</span></div>
+    <p class="eq" data-ar="المعادلة: فجوة الأنيونات = الصوديوم − (الكلور + البيكربونات). المصدر: Smithline N, Gardner KD. JAMA 1976;236:1474." data-en="Equation: anion gap = sodium - (chloride + bicarbonate). Source: Smithline N, Gardner KD. JAMA 1976;236:1474."></p>
+  </section>
+
+  <section class="card" id="para">
+    <div class="card-head"><span class="ic">P</span><div><h2 data-ar="الباراسيتامول للأطفال (فموي)" data-en="Paracetamol for children (by mouth)"></h2><p class="hint" data-ar="الجرعة حسب الفئة العمرية كما في الدليل البريطاني للأطفال. اختر الفئة العمرية." data-en="Dose by age band as in the British National Formulary for Children. Choose the age band."></p></div></div>
+    <div class="grid">
+      <div><label data-ar="الفئة العمرية" data-en="Age band"></label><select id="pa-band"></select></div>
+    </div>
+    <div class="out"><b id="pa-out">—</b><span id="pa-freq"></span><p class="interp" id="pa-max"></p></div>
+    <p class="eq" data-ar="المصدر: BNF for Children — Paracetamol، قسم By mouth (bnfc.nice.org.uk/drugs/paracetamol). الجرعات بحد أقصى ٤ جرعات في ٢٤ ساعة، وبحد أقصى ٦٠ مجم/كجم/يوم حيث ذُكر الوزن." data-en="Source: BNF for Children - Paracetamol, section By mouth (bnfc.nice.org.uk/drugs/paracetamol). Maximum 4 doses in 24 hours, and a maximum of 60 mg/kg/day where weight-based dosing is stated."></p>
+  </section>
+
+  <section class="card" id="amox">
+    <div class="card-head"><span class="ic">Am</span><div><h2 data-ar="الأموكسيسيلين للأطفال (فموي)" data-en="Amoxicillin for children (by mouth)"></h2><p class="hint" data-ar="الجرعة المعتادة ثلاث مرات يوميًا حسب الفئة العمرية، من الدليل البريطاني للأطفال." data-en="Usual dose three times a day by age band, from the British National Formulary for Children."></p></div></div>
+    <div class="grid">
+      <div><label data-ar="الفئة العمرية" data-en="Age band"></label><select id="am-band"></select></div>
+    </div>
+    <div class="out"><b id="am-out">—</b><span id="am-freq"></span><p class="interp" id="am-note"></p></div>
+    <p class="eq" data-ar="المصدر: BNF for Children — Amoxicillin، قسم By mouth (bnfc.nice.org.uk/drugs/amoxicillin). الجرعات المعتادة، وتُزاد في العدوى الشديدة حسب الدليل." data-en="Source: BNF for Children - Amoxicillin, section By mouth (bnfc.nice.org.uk/drugs/amoxicillin). Usual doses; increased in severe infection per the formulary."></p>
+  </section>
+</main>
+<script>
+(function(){
+  var L = (function(){ try { return localStorage.getItem('pfLang')==='en' ? 'en' : 'ar'; } catch(e){ return 'ar'; } })();
+  var T = {
+    ar:{ title:'حاسبات طبية', back:'رجوع', disc:'أداة مساعدة للحساب، مش بديل عن الحكم السريري.', enter:'اكتب قيمًا صحيحة.', under:'نقص في الوزن', normal:'وزن طبيعي', over:'زيادة في الوزن', obese:'سمنة' },
+    en:{ title:'Medical calculators', back:'Back', disc:'A calculation aid, not a substitute for clinical judgement.', enter:'Enter valid values.', under:'Underweight', normal:'Normal weight', over:'Overweight', obese:'Obese' }
+  };
+  function t(k){ return T[L][k]; }
+  function num(v){ var n = Number(String(v).replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/٫/g, '.')); return isFinite(n) ? n : NaN; }
+  function fmt(v, d){ if (!isFinite(v)) return '—'; var s = v.toFixed(d == null ? 1 : d); return L === 'ar' ? s.replace(/[0-9]/g, function(c){ return '٠١٢٣٤٥٦٧٨٩'[c]; }).replace('.', '٫') : s; }
+  function apply(){
+    document.documentElement.lang = L; document.documentElement.dir = L === 'ar' ? 'rtl' : 'ltr';
+    document.getElementById('title').textContent = t('title');
+    document.getElementById('back').textContent = t('back');
+    document.getElementById('disclaimer').textContent = t('disc');
+    document.getElementById('lang').textContent = L === 'ar' ? 'EN' : 'ع';
+    document.getElementById('lang').setAttribute('aria-label', L === 'ar' ? 'Switch to English' : 'التبديل إلى العربية');
+    var nodes = document.querySelectorAll('[data-ar][data-en]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = nodes[i].getAttribute('data-' + L);
+    var fields = ['bmi-w','bmi-h','bsa-w','bsa-h','cr-v','g-age','g-cr','cg-age','cg-w','cg-cr','ca-v','ca-alb','os-na','os-glu','os-bun','ag-na','ag-cl','ag-hco3'];
+    for (var f = 0; f < fields.length; f++) { var fe = document.getElementById(fields[f]); if (fe && fe.getAttribute('data-raw')) fe.value = digits(fe.getAttribute('data-raw')); }
+    try { localStorage.setItem('pfLang', L); } catch(e){}
+    calc();
+  }
+  function bmi(){ var w = num(document.getElementById('bmi-w').value), h = num(document.getElementById('bmi-h').value);
+    var out = document.getElementById('bmi-out'), cat = document.getElementById('bmi-cat');
+    if (!(w > 0) || !(h > 0)) { out.textContent = '—'; cat.textContent = ''; return; }
+    var v = w / Math.pow(h / 100, 2); out.textContent = fmt(v);
+    cat.textContent = v < 18.5 ? t('under') : v < 25 ? t('normal') : v < 30 ? t('over') : t('obese');
+  }
+  function bsa(){ var w = num(document.getElementById('bsa-w').value), h = num(document.getElementById('bsa-h').value);
+    var out = document.getElementById('bsa-out');
+    out.textContent = (w > 0 && h > 0) ? fmt(Math.sqrt(h * w / 3600), 2) : '—';
+  }
+  function creat(){ var v = num(document.getElementById('cr-v').value), u = document.getElementById('cr-u').value;
+    var out = document.getElementById('cr-out');
+    if (!(v > 0)) { out.textContent = '—'; return; }
+    out.textContent = u === 'mgdl' ? fmt(v * 88.4, 1) + ' µmol/L' : fmt(v / 88.4, 2) + ' mg/dL';
+  }
+  function egfr(){ var age = num(document.getElementById('g-age').value), scr = num(document.getElementById('g-cr').value), sex = document.getElementById('g-sex').value;
+    var out = document.getElementById('g-out');
+    if (!(age > 0) || !(scr > 0)) { out.textContent = '—'; return; }
+    var k = sex === 'f' ? 0.7 : 0.9, a = sex === 'f' ? -0.241 : -0.302;
+    var v = 142 * Math.pow(Math.min(scr / k, 1), a) * Math.pow(Math.max(scr / k, 1), -1.2) * Math.pow(0.9938, age) * (sex === 'f' ? 1.012 : 1);
+    out.textContent = fmt(v, 0);
+  }
+
+  var PA_BANDS = [
+    { id:'n28', ar:'مبتسر ٢٨–٣٢ أسبوع', en:'Preterm 28-32 weeks', dose:'10–15 mg/kg', freq:{ar:'كل ٨–١٢ ساعة بعد جرعة تحميل ٢٠ مجم/كجم',en:'every 8-12 hours after a 20 mg/kg loading dose'}, max:{ar:'بحد أقصى ٣٠ مجم/كجم/يوم',en:'maximum 30 mg/kg/day'} },
+    { id:'n32', ar:'مبتسر ٣٢ أسبوع وأكثر', en:'Preterm 32 weeks and above', dose:'10–15 mg/kg', freq:{ar:'كل ٦–٨ ساعات بعد جرعة تحميل ٢٠ مجم/كجم',en:'every 6-8 hours after a 20 mg/kg loading dose'}, max:{ar:'بحد أقصى ٦٠ مجم/كجم/يوم',en:'maximum 60 mg/kg/day'} },
+    { id:'m12', ar:'شهر – شهرين', en:'1-2 months', dose:'30–60 mg', freq:{ar:'كل ٨ ساعات',en:'every 8 hours'}, max:{ar:'بحد أقصى ٦٠ مجم/كجم/يوم',en:'maximum 60 mg/kg/day'} },
+    { id:'m35', ar:'٣–٥ شهور', en:'3-5 months', dose:'60 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'m623', ar:'٦–٢٣ شهر', en:'6-23 months', dose:'120 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y23', ar:'٢–٣ سنوات', en:'2-3 years', dose:'180 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y45', ar:'٤–٥ سنوات', en:'4-5 years', dose:'240 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y67', ar:'٦–٧ سنوات', en:'6-7 years', dose:'240–250 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y89', ar:'٨–٩ سنوات', en:'8-9 years', dose:'360–375 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y1011', ar:'١٠–١١ سنة', en:'10-11 years', dose:'480–500 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y1215', ar:'١٢–١٥ سنة', en:'480–750 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} },
+    { id:'y1617', ar:'١٦–١٧ سنة', en:'500–1000 mg', freq:{ar:'كل ٤–٦ ساعات',en:'every 4-6 hours'}, max:{ar:'بحد أقصى ٤ جرعات في ٢٤ ساعة',en:'maximum 4 doses in 24 hours'} }
+  ];
+  var AM_BANDS = [
+    { id:'n7', ar:'مولود ٧–٢٨ يوم', en:'Neonate 7-28 days', dose:'30 mg/kg', freq:{ar:'٣ مرات يوميًا (بحد أقصى ١٢٥ مجم للجرعة)',en:'3 times a day (max 125 mg per dose)'}, note:{ar:'',en:''} },
+    { id:'m111', ar:'شهر – ١١ شهر', en:'1-11 months', dose:'125 mg', freq:{ar:'٣ مرات يوميًا',en:'3 times a day'}, note:{ar:'تُزاد عند الحاجة إلى ٣٠ مجم/كجم ٣ مرات يوميًا',en:'increased if necessary to 30 mg/kg 3 times a day'} },
+    { id:'y14', ar:'١–٤ سنوات', en:'1-4 years', dose:'250 mg', freq:{ar:'٣ مرات يوميًا',en:'3 times a day'}, note:{ar:'تُزاد عند الحاجة إلى ٣٠ مجم/كجم ٣ مرات يوميًا',en:'increased if necessary to 30 mg/kg 3 times a day'} },
+    { id:'y511', ar:'٥–١١ سنة', en:'5-11 years', dose:'500 mg', freq:{ar:'٣ مرات يوميًا',en:'3 times a day'}, note:{ar:'تُزاد عند الحاجة إلى ٣٠ مجم/كجم ٣ مرات يوميًا بحد أقصى ١ جم للجرعة',en:'increased if necessary to 30 mg/kg 3 times a day, max 1 g per dose'} },
+    { id:'y1217', ar:'١٢–١٧ سنة', en:'12-17 years', dose:'500 mg', freq:{ar:'٣ مرات يوميًا',en:'3 times a day'}, note:{ar:'تُزاد في العدوى الشديدة إلى ١ جم ٣ مرات يوميًا',en:'increased in severe infection to 1 g 3 times a day'} }
+  ];
+  function fillBands(sel, bands){
+    var el = document.getElementById(sel);
+    if (!el || el.options.length) return;
+    for (var i=0;i<bands.length;i++){ var o=document.createElement('option'); o.value=bands[i].id; o.textContent=bands[i][L]; el.appendChild(o); }
+  }
+  function bandOut(band, outId, freqId, noteId){
+    var out=document.getElementById(outId); if(!out) return;
+    out.textContent = band ? band.dose : '—';
+    var f=document.getElementById(freqId); if(f) f.textContent = band ? ' · ' + band.freq[L] : '';
+    var n=document.getElementById(noteId); if(n) n.textContent = band ? (band.max ? band.max[L] : (band.note ? band.note[L] : '')) : '';
+  }
+  function cockcroft(){
+    var age=num(document.getElementById('cg-age').value), w=num(document.getElementById('cg-w').value), cr=num(document.getElementById('cg-cr').value), sex=document.getElementById('cg-sex').value;
+    var out=document.getElementById('cg-out'), note=document.getElementById('cg-note');
+    if(!(age>0)||!(w>0)||!(cr>0)){ out.textContent='—'; if(note) note.textContent=''; return; }
+    var v=((140-age)*w)/(72*cr)*(sex==='f'?0.85:1);
+    out.textContent=fmt(v,0);
+    if(note) note.textContent = L==='ar' ? 'تقدير للبالغين؛ لا يُستخدم للأطفال ولا للحمل.' : 'An adult estimate; not for children or pregnancy.';
+  }
+  function correctedCalcium(){
+    var ca=num(document.getElementById('ca-v').value), alb=num(document.getElementById('ca-alb').value);
+    var out=document.getElementById('ca-out');
+    out.textContent=(ca>0&&alb>0)?fmt(ca+0.8*(4-alb),1):'—';
+  }
+  function osmolality(){
+    var na=num(document.getElementById('os-na').value), g=num(document.getElementById('os-glu').value), b=num(document.getElementById('os-bun').value);
+    var out=document.getElementById('os-out');
+    out.textContent=(na>0)?fmt(2*na+(g>0?g/18:0)+(b>0?b/2.8:0),0):'—';
+  }
+  function anionGap(){
+    var na=num(document.getElementById('ag-na').value), cl=num(document.getElementById('ag-cl').value), h=num(document.getElementById('ag-hco3').value);
+    var out=document.getElementById('ag-out');
+    out.textContent=(na>0&&cl>0&&h>0)?fmt(na-(cl+h),0):'—';
+  }
+  function paracetamol(){
+    fillBands('pa-band', PA_BANDS);
+    var sel=document.getElementById('pa-band');
+    bandOut(PA_BANDS.filter(function(b){return b.id===sel.value;})[0], 'pa-out','pa-freq','pa-max');
+  }
+  function amoxicillin(){
+    fillBands('am-band', AM_BANDS);
+    var sel=document.getElementById('am-band');
+    bandOut(AM_BANDS.filter(function(b){return b.id===sel.value;})[0], 'am-out','am-freq','am-note');
+  }
+  function calc(){ bmi(); bsa(); creat(); egfr(); cockcroft(); correctedCalcium(); osmolality(); anionGap(); paracetamol(); amoxicillin(); }
+  function toLatin(v){ return String(v).replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/٫/g, '.'); }
+  function digits(v){ var s = toLatin(v); return L === 'ar' ? s.replace(/[0-9]/g, function(c){ return '٠١٢٣٤٥٦٧٨٩'[c]; }).replace(/\./g, '٫') : s; }
+  var numeric = ['bmi-w','bmi-h','bsa-w','bsa-h','cr-v','g-age','g-cr','cg-age','cg-w','cg-cr','ca-v','ca-alb','os-na','os-glu','os-bun','ag-na','ag-cl','ag-hco3'];
+  for (var i = 0; i < numeric.length; i++) {
+    (function(el){
+      el.addEventListener('input', function(){
+        var clean = toLatin(el.value).replace(/[^0-9.]/g, '');
+        el.setAttribute('data-raw', clean);
+        el.value = digits(clean);
+        calc();
+      });
+      el.addEventListener('change', calc);
+    })(document.getElementById(numeric[i]));
+  }
+  var sels = ['cr-u','g-sex','cg-sex','pa-band','am-band'];
+  for (var j = 0; j < sels.length; j++) { document.getElementById(sels[j]).addEventListener('change', calc); }
+  document.getElementById('lang').addEventListener('click', function(){ L = L === 'ar' ? 'en' : 'ar'; apply(); });
+  document.getElementById('back').addEventListener('click', function(){ if (history.length > 1) history.back(); else location.href = '/'; });
+  window.__calc = { cg: function(age,w,cr,sex){ return ((140-age)*w)/(72*cr)*(sex==='f'?0.85:1); }, ca: function(v,alb){ return v+0.8*(4-alb); }, osm: function(na,g,b){ return 2*na+g/18+b/2.8; }, ag: function(na,cl,h){ return na-(cl+h); }, bmi: function(w,h){ return w / Math.pow(h/100,2); }, bsa: function(w,h){ return Math.sqrt(h*w/3600); }, egfr: function(age,scr,sex){ var k=sex==='f'?0.7:0.9,a=sex==='f'?-0.241:-0.302; return 142*Math.pow(Math.min(scr/k,1),a)*Math.pow(Math.max(scr/k,1),-1.2)*Math.pow(0.9938,age)*(sex==='f'?1.012:1); } };
+  apply();
+})();
+</script>
+</body>
+</html>
