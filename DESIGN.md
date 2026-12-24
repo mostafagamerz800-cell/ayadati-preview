@@ -1,5 +1,19 @@
 # Design layer: what it is and where it goes
 
+## From 24 December 2026 the source is the only reference
+
+The source repository `ayadati-clinic-app` is the reference from now on. Every new change is
+written there first and then built. Editing the built artifact directly is not allowed any more,
+with one exception: moving the work that was written on the artifact before this date (the
+language layer, the calculators, the paged lists, the preview guard) into the source, item by
+item, once the inventory is agreed.
+
+The default build is the ordinary `vite build`. The single-file build (`vite.single.config.ts`,
+`scripts/build-pilot.mjs`) is used only when it is asked for explicitly.
+
+Every change is shown first as a trial copy in its own folder on the preview repository
+(`/preview/`, `/trial/…`). The live site does not change until the owner agrees to it.
+
 Written to be applied in the source repository when the token lands, and applied to
 the bundle only as a stand-in. Two rules keep it movable:
 
