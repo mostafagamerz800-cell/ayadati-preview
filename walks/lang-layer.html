@@ -59,8 +59,10 @@
       var hit = lookup(k);
       var want = toLatin(hit ? hit : base);
       if (n.nodeValue !== want) n.nodeValue = want;
-    } else if (n.nodeValue !== base) {
-      n.nodeValue = base;
+      if (hit) setDir(n.parentElement, true);
+    } else {
+      if (n.nodeValue !== base) n.nodeValue = base;
+      setDir(n.parentElement, false);
     }
   }
   function trAttrs(root){
@@ -81,6 +83,15 @@
           el.setAttribute(a, base);
         }
       });
+    }
+  }
+  function setDir(el, ltr){
+    if (!el || el.nodeType !== 1) return;
+    if (ltr) {
+      if (el.__pfDir === undefined) { el.__pfDir = el.getAttribute('dir'); el.setAttribute('dir','ltr'); }
+    } else if (el.__pfDir !== undefined) {
+      if (el.__pfDir === null) el.removeAttribute('dir'); else el.setAttribute('dir', el.__pfDir);
+      el.__pfDir = undefined;
     }
   }
   var _q=null, _qt=null;
