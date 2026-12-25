@@ -1,1 +1,0 @@
-var e=``,t=new Set,n=()=>e;function r(n){n!==e&&(e=n,t.forEach(e=>e()))}function i(e){return t.add(e),()=>{t.delete(e)}}export{r as n,i as r,n as t};
