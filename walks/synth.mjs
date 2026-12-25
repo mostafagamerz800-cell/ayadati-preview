@@ -1,0 +1,11 @@
+import { launch } from './lib.mjs';
+const b=await launch();
+const p=await b.newPage();
+const errs=[];
+p.on('pageerror',e=>errs.push(e.message.slice(0,200)));
+p.on('console',m=>{if(m.type()==='error')errs.push('[c] '+m.text().slice(0,160));});
+await p.goto('http://127.0.0.1:8124/index.html',{waitUntil:'load',timeout:60000});
+await new Promise(r=>setTimeout(r,4000));
+const t=await p.evaluate(()=>({write:typeof pfWrite, del:typeof pfDelete, fuid:typeof pfFuId, furow:typeof pfWriteFuRow, boot:!!document.querySelector('#root')}));
+console.log(JSON.stringify({t, errs:errs.slice(0,4)}));
+await b.close();
