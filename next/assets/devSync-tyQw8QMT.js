@@ -1,0 +1,1 @@
+import{t as e}from"./pilotBackend-6WLPEPxY.js";import"./index-DZq5BQa4.js";function t(t){return e(t)}export{t as addBooking};
