@@ -28,11 +28,21 @@
           el('boot-retry').hidden=false;shell.setAttribute('role',failed?'alert':'status');
         }
         var timer=setTimeout(function(){delayed(false)},12000);
+        /* A phone on a decent connection has the app drawn in well under half a second. Showing
+           this screen for that moment is a flash of a page nobody gets to read, so it waits until
+           the load has actually taken long enough to be worth a screen. */
+        var shellTimer=setTimeout(function(){
+          if(finished)return;
+          var shell=el('clinic-boot');if(!shell)return;
+          var root=el('root');
+          if(root&&root.children.length>0)return;
+          shell.hidden=false;if(root)root.hidden=true;
+        },400);
         function show(){
           var styles=document.querySelectorAll('link[data-app-style]');
           for(var i=0;i<styles.length;i++)if(styles[i].getAttribute('data-ready')!=='true')return;
           if(!mounted)return;
-          clearTimeout(timer);finished=true;
+          clearTimeout(timer);clearTimeout(shellTimer);finished=true;
           /* Swap only once React has actually drawn something, and only on the next frame, so the
              hand-over never shows an empty page between the static screen and the app. */
           var root=el('root');
@@ -49,11 +59,11 @@
         window.addEventListener('error',function(event){if(!finished&&event.target===window)window.__clinicBoot.fail()});
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-B0xSv89Z.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CWsQhZSi.css">
+    <script type="module" crossorigin src="./assets/index-DhSZW-7F.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-UGFg961F.css">
   </head>
   <body>
-    <main id="clinic-boot">
+    <main id="clinic-boot" hidden>
       <div class="sh">
         <p class="sh-note" data-ar="نسخة تجربة على عيادة واحدة. الحجز والميعاد بيتم حفظهم فعليًا، ومفيش تقارير أو ملاحظات طبية." data-en="A single-clinic trial. Bookings and appointments are really saved; there are no medical reports or notes.">نسخة تجربة على عيادة واحدة. الحجز والميعاد بيتم حفظهم فعليًا، ومفيش تقارير أو ملاحظات طبية.</p>
         <header class="sh-head">
