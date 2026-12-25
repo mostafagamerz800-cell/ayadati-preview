@@ -2521,6 +2521,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     "دخول":"Enter",
     "حجزك، رقم دورك":"Your booking and queue number"
   };
+  var NORM={};
+  for (var _k in DICT) { if (Object.prototype.hasOwnProperty.call(DICT,_k)) NORM[_k.trim().replace(/[.،]$/,'')] = DICT[_k]; }
+  function lookup(t){ return NORM[t.trim().replace(/[.،]$/,'')]; }
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
   function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
@@ -2531,8 +2534,8 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (!base || !base.trim()) return;
     if (lang === 'en') {
       var k = base.trim();
-      var hit = DICT[k];
-      n.nodeValue = toLatin(hit ? base.replace(k, hit) : base);
+      var hit = lookup(k);
+      n.nodeValue = toLatin(hit ? hit : base);
     } else {
       n.nodeValue = base;
     }
@@ -2548,8 +2551,8 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
         if (el.__pfArA[a] === undefined) el.__pfArA[a] = v;
         var base = el.__pfArA[a];
         if (lang === 'en') {
-          var k = base.trim(); var hit = DICT[k];
-          el.setAttribute(a, toLatin(hit ? base.replace(k, hit) : base));
+          var k = base.trim(); var hit = lookup(k);
+          el.setAttribute(a, toLatin(hit ? hit : base));
         } else {
           el.setAttribute(a, base);
         }
