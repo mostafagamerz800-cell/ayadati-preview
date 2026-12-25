@@ -739,7 +739,10 @@ async function pfSave() {
     await pfWrite('clinics/' + st.clinic + '/files/' + st.fileId + '/visits/' + vid, {
       id: vid, at: now, diagnosis: dx, notes: notes, rx: rx, bookingId: st.bookingId || '',
       createdAt: now, updatedAt: now, createdBy: u.uid
-    }).catch(function () {});
+    }).catch(function (err) {
+      try { console.error('[pf] visit write failed:', err && (err.message || err)); } catch (e) {}
+      throw err;
+    });
     st.visits = await pfLoadVisits(st.clinic, st.fileId);
     pfRender();
     var m2 = document.getElementById('pf-msg'); if (m2) m2.textContent = st.visits.length ? 'حُفظت الزيارة في ملف المريض.' : 'لم تُحفظ الزيارة. أعد المحاولة.';
