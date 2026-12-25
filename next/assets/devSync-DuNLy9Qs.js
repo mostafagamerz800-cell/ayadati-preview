@@ -1,0 +1,1 @@
+import{r as e}from"./AuthContext-BEgUxnu_.js";import"./index-BPcYKfbD.js";function t(t){return e(t)}export{t as addBooking};
