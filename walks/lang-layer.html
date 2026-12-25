@@ -1,0 +1,114 @@
+<script id="pf-lang">
+(function(){
+  var KEY='pf-lang';
+  var DICT={
+    "يومك":"Today","الطابور":"Queue","لوحة العيادة":"Clinic dashboard","الرسائل":"Messages",
+    "الحسابات والأدوات":"Accounts & tools","الإعلانات":"Announcements","عياداتك":"Your clinics",
+    "فريق الاستقبال":"Reception team","محاسبة العيادة":"Clinic accounting","فواتير الأطباء":"Doctor invoices",
+    "واجهة العيادة":"Clinic page","الإعدادات":"Settings","بيانات العيادة":"Clinic details",
+    "تسجيل الخروج":"Sign out","رجوع":"Back","إغلاق":"Close","المزيد":"More","تم":"Done",
+    "متابعة":"Continue","اعتماد":"Approve","رفض":"Reject","متابعة من غير تأكيد الآن":"Continue without verifying",
+    "تحقّقت من بريدي":"I verified my email","إعادة إرسال الرسالة":"Resend the email",
+    "عيادتي حالًا":"Ayadati Halan","بوابة المريض":"Patient portal","المريض":"Patient","الطبيب":"Doctor",
+    "مريض جديد؟ أنشئ حساباً":"New patient? Create an account","دخول بوابة المريض":"Patient portal sign-in",
+    "دخول بوابة الاستقبال":"Reception sign-in","دخول بوابة الدكتور":"Doctor sign-in",
+    "تسجيل الدخول":"Sign in","البريد الإلكتروني":"Email","كلمة المرور":"Password",
+    "نسيت كلمة المرور؟":"Forgot your password?","المتابعة باستخدام Google":"Continue with Google",
+    "احجز مع دكتور":"Book with a doctor","سجّل عيادتك":"Register your clinic",
+    "حجوزاتي":"My bookings","الأطباء":"Doctors","التخصص":"Specialty","المحافظة":"Governorate",
+    "اختر المحافظة أولًا":"Choose a governorate first","العنوان":"Address",
+    "سعر الكشف (جنيه)":"Consultation fee (EGP)","المواعيد":"Appointments","احجز":"Book",
+    "تأكيد الحجز":"Confirm booking","الاسم":"Name","الموبايل":"Mobile","رأيك":"Your feedback",
+    "أرسل رأيك":"Send your feedback","الوضع الداكن":"Dark mode","الوضع الفاتح":"Light mode",
+    "التبديل إلى الوضع الداكن":"Switch to dark mode","التبديل إلى الوضع الفاتح":"Switch to light mode",
+    "جارٍ التحميل":"Loading…","جارٍ الحفظ…":"Saving…","تم ✓":"Done ✓","خطأ غير معروف":"Unknown error",
+    "مريض":"Patient","طبيب":"Doctor","استقبال":"Reception","الحسابات":"Accounts"
+  };
+  var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
+  function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
+  function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
+
+  function trNode(n){
+    if (n.__pfAr === undefined) n.__pfAr = n.nodeValue;
+    var base = n.__pfAr;
+    if (!base || !base.trim()) return;
+    if (lang === 'en') {
+      var k = base.trim();
+      var hit = DICT[k];
+      n.nodeValue = toLatin(hit ? base.replace(k, hit) : base);
+    } else {
+      n.nodeValue = base;
+    }
+  }
+  function trAttrs(root){
+    var els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[aria-label],[title]') : [];
+    for (var i=0;i<els.length;i++){
+      var el = els[i];
+      if (!el.__pfArA) el.__pfArA = {};
+      ['placeholder','aria-label','title'].forEach(function(a){
+        var v = el.getAttribute(a);
+        if (v === null) return;
+        if (el.__pfArA[a] === undefined) el.__pfArA[a] = v;
+        var base = el.__pfArA[a];
+        if (lang === 'en') {
+          var k = base.trim(); var hit = DICT[k];
+          el.setAttribute(a, toLatin(hit ? base.replace(k, hit) : base));
+        } else {
+          el.setAttribute(a, base);
+        }
+      });
+    }
+  }
+  function walk(root){
+    if (!root) return;
+    if (root.nodeType === 3) { trNode(root); return; }
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var n; while ((n = w.nextNode())) trNode(n);
+    trAttrs(root);
+  }
+  var lang = 'ar';
+  try { lang = localStorage.getItem(KEY) || 'ar'; } catch(e) { lang = 'ar'; }
+  var obs = null;
+
+  function apply(){
+    document.documentElement.lang = (lang === 'en' ? 'en' : 'ar');
+    document.documentElement.dir = (lang === 'en' ? 'ltr' : 'rtl');
+    walk(document.body);
+    if (obs) obs.disconnect();
+    obs = new MutationObserver(function(muts){
+      if (lang !== 'en') return;
+      muts.forEach(function(m){
+        if (m.type === 'characterData') { if (m.target.nodeType===3) trNode(m.target); return; }
+        for (var i=0;i<m.addedNodes.length;i++){
+          var n = m.addedNodes[i];
+          if (n.nodeType === 3) trNode(n); else if (n.nodeType === 1) walk(n);
+        }
+      });
+    });
+    obs.observe(document.body, {childList:true, subtree:true, characterData:true});
+  }
+
+  function pill(){
+    var b = document.createElement('button');
+    b.id = 'pf-lang-toggle';
+    b.type = 'button';
+    b.setAttribute('style','position:fixed;top:10px;inset-inline-start:10px;z-index:99998;display:inline-flex;gap:6px;align-items:center;padding:5px 11px;border-radius:999px;border:1px solid #d9e2db;background:rgba(255,255,255,.94);color:#123f35;font:inherit;font-size:12.5px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(16,57,49,.10)');
+    function paint(){ b.textContent = (lang === 'en' ? 'عربي' : 'EN'); b.setAttribute('aria-label', lang === 'en' ? 'التبديل إلى العربية' : 'Switch to English'); }
+    b.addEventListener('click', function(){
+      lang = (lang === 'en' ? 'ar' : 'en');
+      try { localStorage.setItem(KEY, lang); } catch(e) {}
+      paint(); apply();
+    });
+    paint();
+    document.body.appendChild(b);
+  }
+
+  function boot(){
+    if (!document.body) { setTimeout(boot, 50); return; }
+    if (lang === 'en') apply();
+    pill();
+    if (lang === 'en') apply();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
