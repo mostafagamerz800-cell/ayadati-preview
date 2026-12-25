@@ -2522,6 +2522,28 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     "طلبات الحجز، التأكيد، وتنظيم الوصول.":"Booking requests, confirmations, and arrival check-in.",
     "طابور الكشف والحالة الموجودة في الغرفة.":"The consultation queue and who is in the room.",
     "للحسابات المصرح لها فقط":"For authorised accounts only",
+    "تعذّر فتح الصفحة":"Couldn't open the page",
+    "أعد المحاولة لفتح الصفحة.":"Try opening the page again.",
+    "إعادة المحاولة":"Try again",
+    "رعاية أقرب. يوم أهدى.":"Closer care. A calmer day.",
+    "مساحة بسيطة،":"A simple space,",
+    "لرعاية أفضل.":"for better care.",
+    "عيادتك ومواعيدك في مكان واحد.":"Your clinic and your appointments in one place.",
+    "من الحجز الأول إلى متابعة دورك.":"From your first booking to tracking your turn.",
+    "تفاصيل أقل.":"Fewer details.",
+    "اهتمام أكبر.":"More attention.",
+    "تغيير البوابة":"Change portal",
+    "حساب جديد":"New account",
+    "أهلًا بك في عيادتي حالًا":"Welcome to Ayadati Halan",
+    "ادخل إلى حسابك وأكمل يومك.":"Sign in to your account and get on with your day.",
+    "المتابعة باستخدام":"Continue with ",
+    "أو بالبريد الإلكتروني":"or with email",
+    "ليس لديك حساب؟":"No account yet?",
+    "أنشئ حسابًا جديدًا":"Create a new account",
+    "اهتمام بك في كل خطوة.":"Care at every step.",
+    "فعّل الإشعارات ليصلك موعدك":"Turn on notifications to get your appointment",
+    "فعّل الإشعارات":"Turn on notifications",
+    "لاحقًا":"Later",
     "حجزك، رقم دورك":"Your booking and queue number"
   };
   var NORM={};
@@ -2592,7 +2614,12 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (!root) return;
     if (root.nodeType === 3) { trNode(root); return; }
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    var n; while ((n = w.nextNode())) trNode(n);
+    var n;
+    while ((n = w.nextNode())) {
+      var pe = n.parentElement;
+      if (pe && pe.closest && pe.closest('#pf-lang-toggle')) continue;
+      trNode(n);
+    }
     trAttrs(root);
   }
   var lang = 'ar';
