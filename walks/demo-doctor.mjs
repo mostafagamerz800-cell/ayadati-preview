@@ -1,0 +1,13 @@
+import { launch } from './lib.mjs';
+import fs from 'node:fs';
+const cfg = JSON.parse(fs.readFileSync(new URL('./demo-doctor.local.json', import.meta.url)));
+const b = await launch(); const p = await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.goto('https://ayadatihalan.com/trial/accent2/?v=1&demo=1#/portals',{waitUntil:'domcontentloaded',timeout:60000});
+await new Promise(r=>setTimeout(r,3500));
+const openSignin = await p.evaluate(()=>{const els=[...document.querySelectorAll('a,button')]; const t=els.find(e=>/تسجيل الدخول|دخول/.test(e.textContent||'')); if(t){t.click(); return t.textContent.trim().slice(0,30);} return null;});
+await new Promise(r=>setTimeout(r,2500));
+const st = await p.evaluate(()=>({hash:location.hash, inputs:[...document.querySelectorAll('input')].map(i=>i.id||i.type), txt:(document.getElementById('root')||document.body).innerText.replace(/\s+/g,' ').slice(0,90)}));
+console.log(JSON.stringify({openSignin, st, errs:errs.slice(0,2)}));
+await b.close();

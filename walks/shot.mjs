@@ -1,0 +1,12 @@
+import { launch } from './lib.mjs';
+const [url,out,scrollY,bw,bh]=process.argv.slice(2);
+const b=await launch(); const p=await b.newPage();
+await p.setViewport({width:Number(bw||390),height:Number(bh||844),deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
+await new Promise(r=>setTimeout(r,1800));
+await p.evaluate(()=>{const set=(s,v)=>{const el=document.querySelector(s);if(!el)return;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));};set('#bmi-w','70');set('#bmi-h','175');});
+await new Promise(r=>setTimeout(r,700));
+await p.evaluate(y=>window.scrollTo(0,y),Number(scrollY||0));
+await new Promise(r=>setTimeout(r,500));
+await p.screenshot({path:out});
+await b.close();

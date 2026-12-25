@@ -1,0 +1,12 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+await p.setViewport({width:1280,height:900,deviceScaleFactor:1});
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4000));
+const info=await p.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,ovf:document.documentElement.scrollWidth>1280}));
+await p.screenshot({path:'/downloads/qa-report-1280-direct.png'});
+await p.evaluate(()=>window.scrollBy(0,1400));
+await new Promise(r=>setTimeout(r,600));
+await p.screenshot({path:'/downloads/qa-report-1280-list.png'});
+console.log(JSON.stringify(info));
+await b.close();

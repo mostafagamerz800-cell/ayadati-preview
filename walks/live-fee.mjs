@@ -1,0 +1,18 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,160))); p.on('console',m=>{if(m.type()==='error')errs.push('c:'+m.text().slice(0,160));});
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+const set=(sel,v)=>p.evaluate((s,val)=>{const el=document.querySelector(s);if(!el)return false;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,val);el.dispatchEvent(new Event('input',{bubbles:true}));return true;},sel,v);
+const txt=()=>p.evaluate(()=>document.body.innerText.replace(/\n+/g,' | '));
+await p.goto('https://ayadatihalan.com/next/?v=330#/doctor',{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4500));
+await set('#auth-email','xjjkfykv@guerrillamailblock.com'); await set('#auth-password','QaTest!2345');
+await p.evaluate(()=>document.querySelector('button[type=submit]')?.click());
+await new Promise(r=>setTimeout(r,10000));
+const t=await txt();
+const i=t.indexOf('تحصيل');
+const j=t.indexOf('الفلوس')>=0?t.indexOf('الفلوس'):t.indexOf('عمولة');
+await p.screenshot({path:'/downloads/live-fee-390.png',fullPage:true});
+console.log(JSON.stringify({around: t.slice(Math.max(0,i-300), i+400), money: j>=0?t.slice(Math.max(0,j-200),j+300):'', errs:errs.slice(0,3)}));
+await b.close();

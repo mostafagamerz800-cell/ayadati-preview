@@ -1,0 +1,10 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const logs=[]; p.on('pageerror',e=>logs.push('pageerror '+String(e).slice(0,100)));
+await p.goto('https://ayadatihalan.com/next/?v=58&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+const dom=await p.evaluate(()=>({auth:!!document.querySelector('.polish-auth'),buttons:[...document.querySelectorAll('button')].map(b=>b.className).slice(0,12)}));
+console.log('dom',JSON.stringify(dom));
+console.log('logs',JSON.stringify(logs.slice(0,3)));
+await b.close();

@@ -1,0 +1,17 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,160)));
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+const set=(sel,v)=>p.evaluate((s,val)=>{const el=document.querySelector(s);if(!el)return false;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,val);el.dispatchEvent(new Event('input',{bubbles:true}));return true;},sel,v);
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,5000));
+await set('#auth-email','asxdgtrc@guerrillamailblock.com');
+await set('#auth-password','QaTest!2345');
+const sub=await p.evaluate(()=>{const b=document.querySelector('button[type=submit]')||[...document.querySelectorAll('button')].filter(x=>/تسجيل الدخول|دخول/.test(x.innerText)).pop();if(!b)return null;b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,t:b.innerText.trim(),type:b.type};});
+if(sub) await p.mouse.click(sub.x,sub.y);
+await new Promise(r=>setTimeout(r,9000));
+const after=await p.evaluate(()=>({hash:location.hash,txt:document.body.innerText.replace(/\n+/g,' | ').slice(0,500),btns:[...document.querySelectorAll('button')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,14)}));
+await p.screenshot({path:'/downloads/live-login-result-390.png'});
+console.log(JSON.stringify({sub,after,errs:errs.slice(0,4)}));
+await b.close();

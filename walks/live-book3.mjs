@@ -1,0 +1,33 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,140))); p.on('console',m=>{if(m.type()==='error')errs.push('c:'+m.text().slice(0,140));});
+const fails=[]; p.on('response',r=>{if(r.status()>=400)fails.push(r.status()+' '+r.url().split('/').slice(-1)[0].slice(0,60));});
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+const set=(sel,v)=>p.evaluate((s,val)=>{const el=document.querySelector(s);if(!el)return false;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,val);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;},sel,v);
+const clickText=(re)=>p.evaluate((r)=>{const rx=new RegExp(r);const b=[...document.querySelectorAll('button,a')].find(x=>rx.test((x.innerText||'').trim()));if(!b)return null;b.scrollIntoView({block:'center'});const q=b.getBoundingClientRect();return {x:q.x+q.width/2,y:q.y+q.height/2,t:b.innerText.trim()};},re);
+const tap=async(re)=>{const c=await clickText(re);if(!c)return false;await p.mouse.click(c.x,c.y);return c.t;};
+const dump=()=>p.evaluate(()=>({hash:location.hash,btns:[...document.querySelectorAll('button')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,18),inputs:[...document.querySelectorAll('input,select,textarea')].map(e=>e.id||e.name||e.type).slice(0,14),txt:document.body.innerText.replace(/\n+/g,' | ').slice(0,600)}));
+
+await p.goto('https://ayadatihalan.com/next/?v=242#/portals',{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4500));
+const a=await dump();
+await tap('مريض|المريض');
+await new Promise(r=>setTimeout(r,3000));
+const b1=await dump();
+await set('#auth-email','asxdgtrc@guerrillamailblock.com');
+await set('#auth-password','QaTest!2345');
+const signed=await tap('^(دخول|تسجيل الدخول|ادخل)');
+await new Promise(r=>setTimeout(r,7000));
+const c1=await dump();
+await p.screenshot({path:'/downloads/live-patient-home-390.png'});
+// to the clinic and book
+await p.goto('https://ayadatihalan.com/next/?v=242#/directory/clinic-usa0xdgsg0',{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,5000));
+const d1=await dump();
+const opened=await tap('احجز في العيادة');
+await new Promise(r=>setTimeout(r,3500));
+const e1=await dump();
+await p.screenshot({path:'/downloads/live-book-form-390.png'});
+console.log(JSON.stringify({a:{h:a.hash,b:a.btns},b:{h:b1.hash,b:b1.btns,i:b1.inputs},signed,c:{h:c1.hash,txt:c1.txt.slice(0,200)},d:{h:d1.hash,b:d1.btns,txt:d1.txt.slice(0,220)},opened,e:e1,errs:errs.slice(0,5),fails:fails.slice(0,6)}));
+await b.close();

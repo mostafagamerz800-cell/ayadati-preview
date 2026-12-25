@@ -1,0 +1,21 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const realClick=async(sel)=>{const box=await p.evaluate(s=>{const e=document.querySelector(s);if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};},sel); if(!box)throw Error('no '+sel); await p.mouse.click(box.x,box.y);};
+// 1) duplicate-email signup should now say the account exists
+await p.goto('https://ayadatihalan.com/next/?v=95&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+await p.evaluate(()=>{const bs=[...document.querySelectorAll('.auth-mode button')];const t=bs.find(b=>/New account|حساب جديد/.test(b.textContent));t.id='su';});
+await realClick('#su');
+await new Promise(r=>setTimeout(r,1500));
+await p.evaluate(()=>{const set=(s,v)=>{const el=document.querySelector(s);if(!el)return;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+ set('#auth-name','مريض'); set('#auth-email','trial.patient.1798146689029@ayadati-test.example'); set('#auth-password','TrialPass12345');
+ const g=document.querySelector('#auth-governorate'); if(g){const o=[...g.options].filter(o=>o.value)[0]; if(o){g.value=o.value;g.dispatchEvent(new Event('change',{bubbles:true}));}}});
+await new Promise(r=>setTimeout(r,1200));
+await p.evaluate(()=>{const el=document.querySelector('#auth-center');const o=el?[...el.options].filter(o=>o.value)[0]:null;if(o){el.value=o.value;el.dispatchEvent(new Event('change',{bubbles:true}));}});
+await new Promise(r=>setTimeout(r,500));
+await realClick('.auth-submit');
+await new Promise(r=>setTimeout(r,9000));
+const dup=await p.evaluate(()=>document.querySelector('.auth-alert')?.textContent?.trim().slice(0,160)||null);
+console.log('DUPLICATE_EMAIL_MESSAGE', JSON.stringify(dup));
+await b.close();

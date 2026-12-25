@@ -1,0 +1,18 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,5000));
+const f=p.frames().find(x=>x!==p.mainFrame());
+const url=f.url();
+const p2=await b.newPage();
+await p2.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p2.goto(url,{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4000));
+const info=await p2.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,txt:document.body.innerText.slice(0,120).replace(/\n+/g,' | ')}));
+await p2.screenshot({path:'/downloads/qa-report-direct-top.png'});
+await p2.evaluate(()=>window.scrollBy(0,1200));
+await new Promise(r=>setTimeout(r,700));
+await p2.screenshot({path:'/downloads/qa-report-direct-list.png'});
+console.log(JSON.stringify({url:url.slice(0,70),info}));
+await b.close();

@@ -1,0 +1,13 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const hosts=new Set(); p.on('request',r=>{try{hosts.add(new URL(r.url()).host)}catch{}});
+await p.goto('https://ayadatihalan.com/next/?v=68&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+const pos=async()=>p.evaluate(()=>{const t=[...document.querySelectorAll('.auth-mode button')].find(b=>/New account|حساب جديد/.test(b.textContent));t.scrollIntoView({block:'center'});const r=t.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+const state=async()=>p.evaluate(()=>({mode:[...document.querySelectorAll('.auth-mode button')].map(b=>b.getAttribute('aria-pressed')).join(','),hasName:!!document.querySelector('#auth-name')}));
+let q=await pos(); await p.mouse.click(q.x,q.y); await new Promise(r=>setTimeout(r,1200));
+console.log('after tap1',JSON.stringify(await state()),'hosts',JSON.stringify([...hosts]));
+q=await pos(); await p.mouse.click(q.x,q.y); await new Promise(r=>setTimeout(r,1200));
+console.log('after tap2',JSON.stringify(await state()),'hosts',JSON.stringify([...hosts]));
+await b.close();

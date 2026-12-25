@@ -1,0 +1,23 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const fails=[]; p.on('response',async r=>{const u=r.url(); if(r.status()>=400&&/firestore/.test(u)){let t='';try{t=(await r.text()).slice(0,120)}catch{}; fails.push(r.status()+' '+t);}});
+const rc=async(sel)=>{const box=await p.evaluate(s=>{const e=document.querySelector(s);if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};},sel); if(!box)throw Error('no '+sel); await p.mouse.click(box.x,box.y);};
+await p.goto('https://ayadatihalan.com/next/?v=146&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+await p.evaluate((em)=>{const set=(s,v)=>{const el=document.querySelector(s);if(!el)return;const dd=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');dd.set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));}; set('#auth-email',em); set('#auth-password','QaTest!2345');},process.argv[2]);
+await new Promise(r=>setTimeout(r,500));
+await rc('.auth-submit');
+await new Promise(r=>setTimeout(r,9000));
+await p.evaluate(()=>{location.hash='#/clinic/profile';});
+await new Promise(r=>setTimeout(r,6000));
+const prof=await p.evaluate(()=>({body:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,220),
+  submit:[...document.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>/حفظ|اتحفظ/.test(t)).slice(0,3)}));
+console.log('PROFILE',JSON.stringify(prof));
+const saved=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/حفظ/.test(x.textContent)); if(b){b.scrollIntoView({block:'center'}); b.click(); return b.textContent.trim();} return null;});
+await new Promise(r=>setTimeout(r,9000));
+const after=await p.evaluate(()=>({msg:[...document.querySelectorAll('[role=status],[role=alert]')].map(e=>e.textContent.trim().slice(0,120)).slice(0,3)}));
+console.log('SAVE_BTN',JSON.stringify(saved),'AFTER',JSON.stringify(after));
+console.log('FAILS',JSON.stringify(fails.slice(0,3)));
+await p.screenshot({path:'/downloads/qa-profile-save-390.png'});
+await b.close();

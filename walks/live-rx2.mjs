@@ -1,0 +1,34 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,160))); p.on('console',m=>{if(m.type()==='error')errs.push('c:'+m.text().slice(0,160));});
+const fails=[]; p.on('response',r=>{if(r.status()>=400)fails.push(r.status()+' '+r.url().split('/').pop().slice(0,40));});
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+const set=(sel,v)=>p.evaluate((s,val)=>{const el=document.querySelector(s);if(!el)return false;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,val);el.dispatchEvent(new Event('input',{bubbles:true}));return true;},sel,v);
+const tap=async(re)=>{const c=await p.evaluate((r)=>{const rx=new RegExp(r);const b=[...document.querySelectorAll('button,a')].find(x=>rx.test((x.innerText||'').trim()));if(!b)return null;b.scrollIntoView({block:'center'});const q=b.getBoundingClientRect();return {x:q.x+q.width/2,y:q.y+q.height/2,t:b.innerText.trim()};},re);if(!c)return false;await p.mouse.click(c.x,c.y);return c.t;};
+const txt=()=>p.evaluate(()=>document.body.innerText.replace(/\n+/g,' | '));
+const out={};
+await p.goto('https://ayadatihalan.com/next/?v=276#/doctor',{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4500));
+await set('#auth-email','xjjkfykv@guerrillamailblock.com'); await set('#auth-password','QaTest!2345');
+await p.evaluate(()=>document.querySelector('button[type=submit]')?.click());
+await new Promise(r=>setTimeout(r,10000));
+if(await p.evaluate(()=>/نداء التالي/.test(document.body.innerText))){ await tap('^نداء التالي$'); await new Promise(r=>setTimeout(r,4000)); }
+out.fill=await p.evaluate(()=>{
+  const ins=[...document.querySelectorAll('input')].filter(e=>e.type==='text'||!e.type).slice(0,4);
+  const vals=['أموكسيسيلين','٥٠٠ مجم','كل ٨ ساعات','٥'];
+  if(!ins.length) return 0; const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ins[0]),'value');
+  ins.forEach((el,i)=>{ d.set.call(el,vals[i]); el.dispatchEvent(new Event('input',{bubbles:true})); });
+  return ins.length;
+});
+await new Promise(r=>setTimeout(r,800));
+out.save=await tap('^حفظ الروشتة$');
+await new Promise(r=>setTimeout(r,6000));
+const t1=await txt(); out.afterSave=t1.slice(0,900);
+await p.screenshot({path:'/downloads/live-rx-saved-390.png',fullPage:true});
+out.finish=await tap('إنهاء الكشف');
+await new Promise(r=>setTimeout(r,6000));
+out.afterFinish=(await txt()).slice(0,700);
+await p.screenshot({path:'/downloads/live-rx-finished-390.png',fullPage:true});
+console.log(JSON.stringify({out,errs:errs.slice(0,4),fails:fails.slice(0,6)}));
+await b.close();

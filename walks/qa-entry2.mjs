@@ -1,0 +1,15 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,200))); p.on('console',m=>{if(m.type()==='error')errs.push('c:'+m.text().slice(0,200));});
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,2500));
+const st1=await p.evaluate(()=>({rootHidden:document.getElementById('root').hidden, boot:!!document.getElementById('clinic-boot')&&getComputedStyle(document.getElementById('clinic-boot')).display, ids:[...document.querySelectorAll('#root > *')].map(e=>e.id||e.className).slice(0,4)}));
+const bx=await p.evaluate(()=>{const b=document.getElementById('landing-book');const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+await p.mouse.click(bx.x,bx.y);
+await new Promise(r=>setTimeout(r,6000));
+const st2=await p.evaluate(()=>({hash:location.hash, rootHidden:document.getElementById('root').hidden, ids:[...document.querySelectorAll('#root > *')].map(e=>e.id||e.className).slice(0,4), txt:document.body.innerText.slice(0,160), dir:!!document.querySelector('[id*=directory],[class*=directory]')}));
+await p.screenshot({path:'/downloads/qa-entry-directory2-390.png'});
+console.log(JSON.stringify({st1,st2,errs:errs.slice(0,4)}));
+await b.close();

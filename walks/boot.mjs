@@ -1,0 +1,13 @@
+import { launch } from './lib.mjs';
+const url=process.argv[2];
+const b=await launch(); const p=await b.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,90)));
+await p.setViewport({width:390,height:844,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+const t0=Date.now();
+await p.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
+const dom=Date.now()-t0;
+const mount=await p.waitForFunction(()=>document.querySelector('#root')&&document.querySelector('#root').children.length>0,{timeout:40000}).then(()=>Date.now()-t0).catch(()=>null);
+await new Promise(r=>setTimeout(r,800));
+const info=await p.evaluate(()=>({rootKids:document.querySelector('#root')?.children.length||0,txt:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,160),chunks:[...document.querySelectorAll('script[src]')].map(s=>s.src.split('/').pop()).slice(0,6)}));
+console.log(JSON.stringify({dom,mount,...info,errs}));
+await b.close();

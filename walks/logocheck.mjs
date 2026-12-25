@@ -1,0 +1,10 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const reqs=[]; p.on('request',r=>{if(/logo-full-720/.test(r.url())) reqs.push(r.url().split('/').pop())});
+await p.goto('https://ayadatihalan.com/next/?v=140',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,4000));
+const st=await p.evaluate(()=>{const i=document.querySelector('.landing-logo');return i?{complete:i.complete,w:i.naturalWidth,h:i.naturalHeight,src:i.currentSrc.split('/').pop(),rect:i.getBoundingClientRect().width|0}:null});
+console.log('IMG',JSON.stringify(st),'REQS',JSON.stringify(reqs));
+await p.screenshot({path:'/downloads/logo-after-preload-390.png'});
+await b.close();

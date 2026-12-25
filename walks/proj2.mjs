@@ -1,0 +1,16 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const hits=new Set();
+p.on('request',r=>{const u=r.url(); if(/identitytoolkit|firestore\.googleapis|securetoken/.test(u)) hits.add(u.split('?')[0]);});
+await p.goto('https://ayadatihalan.com/next/?v=56&demo=1#/patient',{waitUntil:'domcontentloaded',timeout:60000});
+await p.waitForFunction(()=>document.querySelector('.polish-auth'),{timeout:30000});
+await new Promise(r=>setTimeout(r,800));
+await p.type('#auth-email','probe.throwaway.1@ayadati-test.example');
+await p.type('#auth-password','NotARealPass123');
+await p.click('.auth-submit');
+await new Promise(r=>setTimeout(r,4000));
+const err=await p.evaluate(()=>document.querySelector('.auth-alert')?.textContent?.trim().slice(0,120)||null);
+console.log('err', JSON.stringify(err));
+console.log('hits', JSON.stringify([...hits].slice(0,6)));
+await b.close();

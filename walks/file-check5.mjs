@@ -1,0 +1,10 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,6000));
+const f=p.frames().find(x=>x!==p.mainFrame());
+const m=await f.evaluate(()=>({h:document.documentElement.scrollHeight, head:document.body.innerText.slice(0,160).replace(/\n+/g,' | ')}));
+await f.evaluate(()=>window.scrollBy(0,900)); await new Promise(r=>setTimeout(r,600)); await p.screenshot({path:'/downloads/qa-report-v3-list.png'});
+console.log(JSON.stringify(m));
+await b.close();

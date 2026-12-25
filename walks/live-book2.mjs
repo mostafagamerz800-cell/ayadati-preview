@@ -1,0 +1,12 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+const fails=[]; p.on('response',r=>{if(r.status()>=400)fails.push(r.status()+' '+r.url().slice(0,120));});
+p.on('requestfailed',r=>fails.push('FAILED '+r.url().slice(0,120)));
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1');
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,5000));
+const t=await p.evaluate(()=>document.body.innerText);
+await p.screenshot({path:'/downloads/live-clinic-390.png',fullPage:true});
+console.log(JSON.stringify({fails:fails.slice(0,8),text:t}));
+await b.close();

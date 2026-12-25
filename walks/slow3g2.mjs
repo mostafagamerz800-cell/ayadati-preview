@@ -1,0 +1,21 @@
+import { launch } from './lib.mjs';
+const URL_ = process.env.URL || 'https://ayadatihalan.com/preview/?v=5&demo=1#/';
+const b = await launch();
+const UA='Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const ctx = await b.createBrowserContext();
+const p = await ctx.newPage();
+await p.setUserAgent(UA);
+await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+const cdp = await p.createCDPSession();
+await cdp.send('Network.enable');
+await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:400,downloadThroughput:400*1024/8,uploadThroughput:400*1024/8});
+const t0=Date.now();
+await p.goto(URL_,{waitUntil:'domcontentloaded',timeout:95000});
+const domMs=Date.now()-t0;
+let interactive='timeout';
+try { await p.waitForFunction(()=>{const r=document.getElementById('root'); return r&&r.children.length>0;},{timeout:40000,polling:200}); interactive=Date.now()-t0; } catch(e){}
+await new Promise(r=>setTimeout(r,800));
+await p.screenshot({path:'/downloads/slow3g-v5-390.png'});
+const perf = await p.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0]||{}; const res=performance.getEntriesByType('resource').map(r=>({n:r.name.split('/').pop().slice(0,26), s:r.transferSize})); return {dom:Math.round(n.domContentLoadedEventEnd||0), transfer:n.transferSize, decoded:n.decodedBodySize, res:res.filter(r=>r.s>0), hash:location.hash};});
+console.log(JSON.stringify({domMs,interactive,perf}));
+await b.close();

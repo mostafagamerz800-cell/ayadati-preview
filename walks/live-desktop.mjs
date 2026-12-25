@@ -1,0 +1,13 @@
+import { launch } from './lib.mjs';
+const b=await launch(); const p=await b.newPage();
+await p.setViewport({width:1280,height:800,deviceScaleFactor:1});
+await p.goto(process.argv[2],{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4000));
+const m=await p.evaluate(()=>({ovf:document.documentElement.scrollWidth-document.documentElement.clientWidth, h1:document.querySelector('h1')?.innerText||'', logo:!!document.querySelector('img.landing-logo'), nav:document.body.innerText.slice(0,120).replace(/\n+/g,' | ')}));
+await p.screenshot({path:'/downloads/live-desktop-landing.png'});
+await p.goto('https://ayadatihalan.com/next/?v=310#/directory',{waitUntil:'load',timeout:90000});
+await new Promise(r=>setTimeout(r,4500));
+const d=await p.evaluate(()=>({ovf:document.documentElement.scrollWidth-document.documentElement.clientWidth, txt:document.body.innerText.slice(0,160).replace(/\n+/g,' | ')}));
+await p.screenshot({path:'/downloads/live-desktop-directory.png'});
+console.log(JSON.stringify({landing:m,directory:d}));
+await b.close();

@@ -1,0 +1,23 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const fails=[]; p.on('response',async r=>{const u=r.url(); if(r.status()>=400&&/firestore|identitytoolkit/.test(u)){let t='';try{t=(await r.text()).slice(0,110)}catch{}; fails.push(r.status()+' '+u.split('?')[0].split('/').pop()+' '+t);}});
+const realClick=async(sel)=>{const box=await p.evaluate(s=>{const e=document.querySelector(s);if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};},sel); if(!box)throw Error('no '+sel); await p.mouse.click(box.x,box.y);};
+await p.goto('https://ayadatihalan.com/next/?v=102&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+await p.evaluate(()=>{const set=(s,v)=>{const el=document.querySelector(s);if(!el)return;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));};
+ set('#auth-email','trial.live.1798191675191@ayadati-test.example'); set('#auth-password','TrialPass12345');});
+await new Promise(r=>setTimeout(r,600));
+await realClick('.auth-submit');
+await new Promise(r=>setTimeout(r,10000));
+const signin=await p.evaluate(()=>({onAuth:!!document.querySelector('.polish-auth'), head:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,140)}));
+console.log('SIGNIN_AGAIN',JSON.stringify(signin));
+// try the booking screen
+const bookBtn=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/طلب جديد|احجز/.test(x.textContent));if(b){b.id='book';return true}return false});
+if(bookBtn) await realClick('#book');
+await new Promise(r=>setTimeout(r,6000));
+const book=await p.evaluate(()=>({body:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,320)}));
+console.log('BOOKING',JSON.stringify(book));
+console.log('FAILS',JSON.stringify(fails.slice(0,6)));
+await p.screenshot({path:'/downloads/phase1-booking-390.png'});
+await b.close();

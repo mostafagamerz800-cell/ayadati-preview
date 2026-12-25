@@ -1,0 +1,15 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const keys=new Set(), dbs=new Set(), hosts=new Set();
+p.on('request',r=>{const u=r.url();
+  const k=u.match(/[?&]key=([A-Za-z0-9_-]+)/); if(k) keys.add(k[1]);
+  const db=u.match(/database=projects%2F([a-z0-9-]+)%2Fdatabases%2F([^&%]+)/i); if(db) dbs.add(db[1]+' / '+decodeURIComponent(db[2]));
+  try{const h=new URL(u).host; if(/google|firebase/.test(h)) hosts.add(h)}catch{}});
+await p.goto('https://ayadatihalan.com/next/?v=98&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+const box=await p.evaluate(()=>{const e=document.querySelector('.auth-google');if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+if(box) await p.mouse.click(box.x,box.y);
+await new Promise(r=>setTimeout(r,9000));
+console.log(JSON.stringify({keys:[...keys], dbs:[...dbs], hosts:[...hosts]}));
+await b.close();

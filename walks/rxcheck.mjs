@@ -1,0 +1,22 @@
+import { launch, DEVICES } from './lib.mjs';
+const b=await launch(); const p=await b.newPage(); const d=DEVICES.phone;
+await p.setViewport({width:d.width,height:d.height,deviceScaleFactor:d.dpr,isMobile:d.isMobile,hasTouch:d.hasTouch});
+const realClick=async(sel)=>{const box=await p.evaluate(s=>{const e=document.querySelector(s);if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};},sel); if(!box)throw Error('no '+sel); await p.mouse.click(box.x,box.y);};
+await p.goto('https://ayadatihalan.com/next/?v=71&demo=1#/patient',{waitUntil:'networkidle2',timeout:60000}).catch(()=>{});
+await new Promise(r=>setTimeout(r,2500));
+await p.evaluate(()=>{
+  const set=(sel,val)=>{const el=document.querySelector(sel);if(!el)return;const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');d.set.call(el,val);el.dispatchEvent(new Event('input',{bubbles:true}));};
+  set('#auth-email','trial.patient.1798146689029@ayadati-test.example'); set('#auth-password','TrialPass12345');
+});
+await new Promise(r=>setTimeout(r,500));
+await realClick('.auth-submit');
+await new Promise(r=>setTimeout(r,9000));
+const state=await p.evaluate(()=>({auth:!!document.querySelector('.polish-auth'), tabs:[...document.querySelectorAll('button,[role=tab]')].map(b=>b.textContent.trim()).filter(t=>t.includes('الكشف')||t.includes('متابعتي')).slice(0,4), head:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,120)}));
+console.log('AFTER_LOGIN',JSON.stringify(state));
+await p.evaluate(()=>{const t=[...document.querySelectorAll('button')].find(b=>/بعد الكشف/.test(b.textContent));if(t)t.id='after-tab';});
+await realClick('#after-tab');
+await new Promise(r=>setTimeout(r,6000));
+const tab=await p.evaluate(()=>({body:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,400)}));
+console.log('AFTER_TAB',JSON.stringify(tab));
+await p.screenshot({path:'/downloads/rx-after-tab-390.png'});
+await b.close();
