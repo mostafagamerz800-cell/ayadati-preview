@@ -2561,6 +2561,19 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
       });
     }
   }
+  var _q=null, _qt=null;
+  function queue(node){
+    if (!_q) _q=[];
+    if (_q.length < 400) _q.push(node);
+    if (_qt) return;
+    _qt = setTimeout(function(){
+      _qt=null; var batch=_q||[]; _q=null;
+      for (var i=0;i<batch.length;i++){
+        var n=batch[i];
+        if (n.nodeType===3) trNode(n); else if (n.nodeType===1) walk(n);
+      }
+    }, 180);
+  }
   function walk(root){
     if (!root) return;
     if (root.nodeType === 3) { trNode(root); return; }
@@ -2579,13 +2592,14 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (obs) obs.disconnect();
     obs = new MutationObserver(function(muts){
       if (lang !== 'en') return;
-      muts.forEach(function(m){
-        if (m.type === 'characterData') { if (m.target.nodeType===3) trNode(m.target); return; }
-        for (var i=0;i<m.addedNodes.length;i++){
-          var n = m.addedNodes[i];
-          if (n.nodeType === 3) trNode(n); else if (n.nodeType === 1) walk(n);
+      for (var i=0;i<muts.length;i++){
+        var m = muts[i];
+        if (m.type === 'characterData') { if (m.target.nodeType===3) queue(m.target); continue; }
+        for (var j=0;j<m.addedNodes.length;j++){
+          var n = m.addedNodes[j];
+          if (n.nodeType === 3 || n.nodeType === 1) queue(n);
         }
-      });
+      }
     });
     obs.observe(document.body, {childList:true, subtree:true, characterData:true});
   }
@@ -2607,9 +2621,8 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 
   function boot(){
     if (!document.body) { setTimeout(boot, 50); return; }
-    if (lang === 'en') apply();
     pill();
-    if (lang === 'en') apply();
+    if (lang === 'en') setTimeout(apply, 1200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
