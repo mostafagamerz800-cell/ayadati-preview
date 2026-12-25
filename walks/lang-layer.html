@@ -146,6 +146,19 @@
       el.__pfDir = undefined;
     }
   }
+  function flipDirs(on, root){
+    var scope = root || document;
+    var els = scope.querySelectorAll ? scope.querySelectorAll('[dir]') : [];
+    for (var i=0;i<els.length;i++){
+      var el = els[i];
+      if (el.closest && el.closest('#marketing-site')) continue;
+      if (on) {
+        if (el.getAttribute('dir') === 'rtl' && !el.__pfFlipped) { el.__pfFlipped = 1; el.setAttribute('dir','ltr'); }
+      } else if (el.__pfFlipped) {
+        el.__pfFlipped = 0; el.setAttribute('dir','rtl');
+      }
+    }
+  }
   var _q=null, _qt=null;
   function queue(node){
     if (!_q) _q=[];
@@ -155,7 +168,7 @@
       _qt=null; var batch=_q||[]; _q=null;
       for (var i=0;i<batch.length;i++){
         var n=batch[i];
-        if (n.nodeType===3) trNode(n); else if (n.nodeType===1) walk(n);
+        if (n.nodeType===3) trNode(n); else if (n.nodeType===1) { if (lang==='en') flipDirs(true, n); walk(n); }
       }
     }, 180);
   }
@@ -178,6 +191,7 @@
   function apply(){
     document.documentElement.lang = (lang === 'en' ? 'en' : 'ar');
     document.documentElement.dir = (lang === 'en' ? 'ltr' : 'rtl');
+    flipDirs(lang === 'en');
     walk(document.body);
     if (obs) obs.disconnect();
     obs = new MutationObserver(function(muts){
