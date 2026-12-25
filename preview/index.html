@@ -2535,8 +2535,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (lang === 'en') {
       var k = base.trim();
       var hit = lookup(k);
-      n.nodeValue = toLatin(hit ? hit : base);
-    } else {
+      var want = toLatin(hit ? hit : base);
+      if (n.nodeValue !== want) n.nodeValue = want;
+    } else if (n.nodeValue !== base) {
       n.nodeValue = base;
     }
   }
@@ -2552,8 +2553,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
         var base = el.__pfArA[a];
         if (lang === 'en') {
           var k = base.trim(); var hit = lookup(k);
-          el.setAttribute(a, toLatin(hit ? hit : base));
-        } else {
+          var want = toLatin(hit ? hit : base);
+          if (el.getAttribute(a) !== want) el.setAttribute(a, want);
+        } else if (el.getAttribute(a) !== base) {
           el.setAttribute(a, base);
         }
       });
