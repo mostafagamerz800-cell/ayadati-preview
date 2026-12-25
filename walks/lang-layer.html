@@ -75,11 +75,26 @@
     "لا توجد عيادات معروضة الآن":"No clinics listed yet",
     "إن كنت غير متصل بالإنترنت، أعد المحاولة عند عودة الاتصال.":"If you're offline, try again when the connection is back.",
     "حدّث الدليل":"Refresh the directory",
+    "الأطباء المسجّلون":"Registered doctors",
+    "نتيجة":"results",
+    "جديد":"New",
+    "الموقع على الخريطة":"Location on the map",
+    "احجز مع الطبيب":"Book with this doctor",
+    "الزجازيج":"El Zagazig",
     "حجزك، رقم دورك":"Your booking and queue number"
   };
   var NORM={};
   for (var _k in DICT) { if (Object.prototype.hasOwnProperty.call(DICT,_k)) NORM[_k.trim().replace(/[.،]$/,'')] = DICT[_k]; }
-  function lookup(t){ return NORM[t.trim().replace(/[.،]$/,'')]; }
+  function lookup(t){
+    var k = t.trim().replace(/[.،]$/,'');
+    if (NORM[k]) return NORM[k];
+    for (var i=0;i<PRE.length;i++){
+      if (k.indexOf(PRE[i][0]) === 0) return PRE[i][1] + k.slice(PRE[i][0].length);
+    }
+    return null;
+  }
+  var PRE=[["سعر الكشف ","Consultation fee "],["· مدة الكشف ","· Visit length "],["مدة الكشف ","Visit length "]];
+  var SUF=[[" ج.م"," EGP"]];
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
   function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
@@ -92,6 +107,7 @@
       var k = base.trim();
       var hit = lookup(k);
       var want = toLatin(hit ? hit : base);
+      if (hit) { for (var si=0; si<SUF.length; si++) { want = want.split(SUF[si][0]).join(SUF[si][1]); } }
       if (n.nodeValue !== want) n.nodeValue = want;
       if (hit) setDir(n.parentElement, true);
     } else {
