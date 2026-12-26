@@ -2298,16 +2298,23 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   if(!demo||reduce||!('IntersectionObserver' in window))return;
   var rows=[].slice.call(demo.querySelectorAll('.demo-row')), steps=[].slice.call(site.querySelectorAll('.motion-steps li'));
   var foot=demo.querySelector('.demo-foot-text'), timer=null, at=2;
+  /* The demo's caption follows the site language, so the loop never drops Arabic into an English page. */
+  var FOOT={
+    ar:['ثلاثة مواعيد محجوزة، ولم يصل أحد بعد.','وصل ١٢، وسجّل الاستقبال وصوله.','نادى الطبيب ١٢. الدور التالي: ١٣.'],
+    en:['Three appointments booked, and nobody has arrived yet.','12 has arrived, and reception checked them in.','The doctor called 12. Next in line: 13.']
+  };
+  var whichLang=function(){ try { return localStorage.getItem('pf-lang')==='en'?'en':'ar'; } catch(e){ return 'ar'; } };
   var frames=[
-    {step:1,states:['booked','booked','booked'],foot:'ثلاثة مواعيد محجوزة، ولم يصل أحد بعد.'},
-    {step:2,states:['arrived','booked','booked'],foot:'وصل ١٢، وسجّل الاستقبال وصوله.'},
-    {step:3,states:['served','arrived','booked'],foot:'نادى الطبيب ١٢. الدور التالي: ١٣.'}
+    {step:1,states:['booked','booked','booked']},
+    {step:2,states:['arrived','booked','booked']},
+    {step:3,states:['served','arrived','booked']}
   ];
   var paint=function(f){
     rows.forEach(function(r,k){r.setAttribute('data-state',f.states[k])});
     steps.forEach(function(s,k){s.classList.toggle('is-on',k+1===f.step)});
-    if(foot)foot.textContent=f.foot;
+    if(foot)foot.textContent=FOOT[whichLang()][f.step-1];
   };
+  document.addEventListener('pf-lang-change',function(){ paint(frames[at]); });
   paint(frames[at]);
   var tick=function(){
     at=(at+1)%frames.length;
@@ -2821,7 +2828,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
       if (!st) {
         st = document.createElement('style');
         st.id = 'pf-ltr-style';
-        st.textContent = 'html[dir="ltr"] [dir="rtl"]{direction:ltr !important;}';
+        st.textContent = 'html[dir="ltr"] [dir="rtl"]{direction:ltr !important}' + 'html[dir="ltr"] .marketing-cta span[aria-hidden="true"]{display:inline-block;transform:scaleX(-1)}';
         (document.head || document.documentElement).appendChild(st);
       }
     } else if (st) {
