@@ -1,6 +1,21 @@
 <script id="pf-lang">
 (function(){
   var KEY='pf-lang';
+  try {
+    var _NF = Intl.NumberFormat;
+    var forceLatn = function(loc){ return (typeof loc === 'string' && loc.indexOf('-u-nu-') < 0) ? loc + '-u-nu-latn' : loc; };
+    var NF = function(loc, opts){ return new _NF(forceLatn(loc), opts); };
+    NF.prototype = _NF.prototype;
+    NF.supportedLocalesOf = _NF.supportedLocalesOf;
+    Intl.NumberFormat = NF;
+    ['toLocaleString','toLocaleDateString','toLocaleTimeString'].forEach(function(m){
+      var orig = Date.prototype[m];
+      Date.prototype[m] = function(loc, opts){ return orig.call(this, forceLatn(loc || 'ar-EG'), opts); };
+    });
+    var _num = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function(loc, opts){ return _num.call(this, forceLatn(loc || 'ar-EG'), opts); };
+  } catch (e) {}
+
   var DICT={
     "يومك":"Today","الطابور":"Queue","لوحة العيادة":"Clinic dashboard","الرسائل":"Messages",
     "الحسابات والأدوات":"Accounts & tools","الإعلانات":"Announcements","عياداتك":"Your clinics",
@@ -104,7 +119,7 @@
   }
   var PRE=[["سعر الكشف ","Consultation fee "],["· مدة الكشف ","· Visit length "],["مدة الكشف ","Visit length "]];
   var SUF=[[" ج.م"," EGP"]];
-  var LATIN_DIGITS = true;
+  var LATIN_DIGITS = false;
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
   function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
@@ -121,8 +136,7 @@
       if (n.nodeValue !== want) n.nodeValue = want;
       if (hit) setDir(n.parentElement, true);
     } else {
-      var wantAr = LATIN_DIGITS ? toLatin(base) : base;
-      if (n.nodeValue !== wantAr) n.nodeValue = wantAr;
+      if (n.nodeValue !== base) n.nodeValue = base;
       setDir(n.parentElement, false);
     }
   }
@@ -204,6 +218,7 @@
     walk(document.body);
     if (obs) obs.disconnect();
     obs = new MutationObserver(function(muts){
+      if (lang !== 'en') return;
       for (var i=0;i<muts.length;i++){
         var m = muts[i];
         if (m.type === 'characterData') { if (m.target.nodeType===3) queue(m.target); continue; }
@@ -234,7 +249,7 @@
   function boot(){
     if (!document.body) { setTimeout(boot, 50); return; }
     pill();
-    setTimeout(apply, 1200);
+    if (lang === 'en') setTimeout(apply, 1200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
