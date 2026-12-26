@@ -152,7 +152,7 @@
     return null;
   }
   var PRE=[["سعر الكشف ","Consultation fee "],["· مدة الكشف ","· Visit length "],["مدة الكشف ","Visit length "]];
-  var SUF=[[" ج.م"," EGP"]];
+  var SUF=[[" ج.م"," EGP"],[" دقيقة"," min"],[" ساعة"," hour"]];
   var LATIN_DIGITS = false;
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
