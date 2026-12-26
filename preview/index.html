@@ -2814,7 +2814,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (!document.body) { setTimeout(boot, 50); return; }
     dateFieldStyle();
     pill();
-    if (lang === 'en') setTimeout(apply, 1200);
+    setTimeout(apply, lang === 'en' ? 1200 : 600);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
