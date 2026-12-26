@@ -2858,6 +2858,12 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
       if (t) {
         var r = t.getBoundingClientRect();
         if (r.width > 0) {
+          /* The theme button lives in the page header, and the header scrolls away. While it is on
+             screen the pill sits beside it; once the header leaves the viewport the pill leaves with
+             it, so it never floats over the page content and never drifts while scrolling. */
+          var vh = window.innerHeight || 800;
+          var onScreen = r.bottom > 8 && r.top < vh - 8;
+          b.style.visibility = onScreen ? 'visible' : 'hidden';
           var h = Math.round(r.height);
           b.style.top = Math.round(r.top) + 'px';
           b.style.left = Math.round(r.left + r.width + 8) + 'px';
@@ -2867,6 +2873,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
           return;
         }
       }
+      b.style.visibility = 'visible';
       b.style.top = '12px'; b.style.left = '12px'; b.style.right = 'auto';
       b.style.height = '32px'; b.style.minWidth = '44px';
     }
@@ -2880,6 +2887,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     place();
     window.addEventListener('resize', place);
     window.addEventListener('orientationchange', place);
+    window.addEventListener('scroll', place, {passive:true});
     setInterval(place, 1200);
   }
 
