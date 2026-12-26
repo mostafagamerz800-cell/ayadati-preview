@@ -2639,7 +2639,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   var SUF=[[" ج.م"," EGP"],[" دقيقة"," min"],[" ساعة"," hour"]];
   var LATIN_DIGITS = false;
   var TOK={"يناير":"January","فبراير":"February","مارس":"March","أبريل":"April","مايو":"May","يونيو":"June","يوليو":"July","أغسطس":"August","سبتمبر":"September","أكتوبر":"October","نوفمبر":"November","ديسمبر":"December","السبت":"Saturday","الأحد":"Sunday","الاثنين":"Monday","الثلاثاء":"Tuesday","الأربعاء":"Wednesday","الخميس":"Thursday","الجمعة":"Friday"};
-  function tokReplace(s){ return s.replace(/[\u0600-\u06FF]+/g, function(w){ return TOK[w] || w; }); }
+  function tokReplace(s){ return s.replace(/[\u0621-\u064A]+/g, function(w){ return TOK[w] || w; }); }
   function hasMonth(s){ for (var k in TOK) { if (s.indexOf(k) >= 0) return true; } return false; }
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
