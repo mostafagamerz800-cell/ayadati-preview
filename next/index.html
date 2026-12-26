@@ -2923,6 +2923,13 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 /* Install prompt: shown once, in Arabic, and only when the browser actually offers an install.
    Dismissing it remembers the choice, so it never comes back. */
 (function(){
+  /* Register the shell service worker on every visit. The push flow registers it too, but only
+     after someone allows notifications; the shell must be cached for everyone, signed in or not. */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(){});
+    });
+  }
   var KEY = 'aya-install-prompt';
   function decided(){ try { return localStorage.getItem(KEY) || ''; } catch(e){ return ''; } }
   function mark(v){ try { localStorage.setItem(KEY, v); } catch(e){} }
