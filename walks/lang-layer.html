@@ -195,8 +195,9 @@
       n.__pfOut = want;
       if (hit) setDir(n.parentElement, true);
     } else {
-      if (n.nodeValue !== base) n.nodeValue = base;
-      n.__pfOut = base;
+      var wantAr = toLatin(base);
+      if (n.nodeValue !== wantAr) n.nodeValue = wantAr;
+      n.__pfOut = wantAr;
       setDir(n.parentElement, false);
     }
   }
