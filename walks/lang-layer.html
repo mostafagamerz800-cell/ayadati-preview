@@ -165,7 +165,10 @@
   function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
 
   function trNode(n){
-    if (n.__pfAr === undefined) n.__pfAr = n.nodeValue;
+    if (n.__pfAr === undefined ||
+        (n.__pfOut !== undefined && n.nodeValue !== n.__pfOut && /[\u0600-\u06FF]/.test(n.nodeValue))) {
+      n.__pfAr = n.nodeValue;
+    }
     var base = n.__pfAr;
     if (!base || !base.trim()) return;
     if (lang === 'en') {
@@ -183,9 +186,11 @@
       else { want = toLatin(hasMonth(base) ? tokReplace(base) : base); }
       if (hit) { for (var si=0; si<SUF.length; si++) { want = want.split(SUF[si][0]).join(SUF[si][1]); } }
       if (n.nodeValue !== want) n.nodeValue = want;
+      n.__pfOut = want;
       if (hit) setDir(n.parentElement, true);
     } else {
       if (n.nodeValue !== base) n.nodeValue = base;
+      n.__pfOut = base;
       setDir(n.parentElement, false);
     }
   }
@@ -290,7 +295,7 @@
         }
       }
     });
-    if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true});
+    if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true, characterData:true});
   }
 
   function dateFieldStyle(){
