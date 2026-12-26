@@ -12,6 +12,34 @@ export default {
       return json({ ok: true, service: 'ayadati-push',
         configured: { token: !!env.PUSH_TOKEN, key: !!env.VAPID_PRIVATE, pub: !!env.VAPID_PUBLIC, subject: !!env.VAPID_SUBJECT } }, 200);
     }
+    if (url.pathname === '/verify-mail') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+      const h = request.headers.get('authorization') || '';
+      const t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+      if (!env.PUSH_TOKEN || !t || !same(t, env.PUSH_TOKEN)) return json({ ok: false, error: 'unauthorized' }, 401);
+      const rawMail = await request.text();
+      if (rawMail.length > 4096) return json({ ok: false, error: 'too_large' }, 413);
+      let mail;
+      try { mail = JSON.parse(rawMail); } catch (e) { return json({ ok: false, error: 'bad_json' }, 400); }
+      const to = typeof mail.to === 'string' ? mail.to.trim() : '';
+      const link = typeof mail.link === 'string' ? mail.link.trim() : '';
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || !/^https:\/\/[^\s]+$/.test(link)) return json({ ok: false, error: 'bad_input' }, 400);
+      if (!env.RESEND_KEY) return json({ ok: false, error: 'not_configured' }, 503);
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          from: 'عيادتي حالًا <noreply@ayadatihalan.com>',
+          to: [to],
+          reply_to: 'info@ayadatihalan.com',
+          subject: 'تأكيد البريد الإلكتروني',
+          html: verifyHtml(str(mail.name, '', 80), link)
+        })
+      });
+      const detail = (await res.text().catch(() => '')).slice(0, 300);
+      if (!res.ok) return json({ ok: false, error: 'send_failed', status: res.status, detail }, 502);
+      return json({ ok: true, status: res.status }, 200);
+    }
     if (url.pathname !== '/push') return json({ ok: false, error: 'not_found' }, 404);
     if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
@@ -169,4 +197,21 @@ async function build(sub, payload, env) {
       'authorization': await vapid(sub.endpoint, env)
     }
   };
+}
+
+/* The verification mail, in the same formal Arabic as the rest of the site. The body is the
+   copy the parent approved; the link is the one Firebase's oobCode resolves to. */
+function verifyHtml(name, link) {
+  const safe = escapeHtml(link);
+  const who = name ? escapeHtml(name) : '';
+  return '<div dir="rtl" style="text-align:right;line-height:1.8;font-family:Arial,Helvetica,sans-serif">'
+    + (who ? '<p>مرحبًا ' + who + '،</p>' : '<p>مرحبًا،</p>')
+    + '<p>اضغط على الرابط التالي لتأكيد بريدك الإلكتروني.</p>'
+    + '<p><a href="' + safe + '">' + safe + '</a></p>'
+    + '<p>إذا لم تطلب تأكيد هذا البريد، يمكنك تجاهل هذه الرسالة.</p>'
+    + '<p>شكرًا،<br>فريق عيادتي حالًا</p>'
+    + '</div>';
+}
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
