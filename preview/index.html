@@ -2756,6 +2756,15 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true});
   }
 
+  function dateFieldStyle(){
+    if (document.getElementById('pf-datefield-style')) return;
+    var st = document.createElement('style');
+    st.id = 'pf-datefield-style';
+    st.textContent = 'label.aya-native-day{position:relative}' +
+      'label.aya-native-day #booking-day{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0}' +
+      'label.aya-native-day #booking-day::-webkit-calendar-picker-indicator{width:100%;height:100%;position:absolute;inset:0;cursor:pointer}';
+    (document.head || document.documentElement).appendChild(st);
+  }
   function pill(){
     var b = document.createElement('button');
     b.id = 'pf-lang-toggle';
@@ -2773,6 +2782,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 
   function boot(){
     if (!document.body) { setTimeout(boot, 50); return; }
+    dateFieldStyle();
     pill();
     if (lang === 'en') setTimeout(apply, 1200);
   }
