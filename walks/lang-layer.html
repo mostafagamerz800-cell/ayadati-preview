@@ -204,7 +204,6 @@
     walk(document.body);
     if (obs) obs.disconnect();
     obs = new MutationObserver(function(muts){
-      if (lang !== 'en') return;
       for (var i=0;i<muts.length;i++){
         var m = muts[i];
         if (m.type === 'characterData') { if (m.target.nodeType===3) queue(m.target); continue; }
@@ -235,7 +234,7 @@
   function boot(){
     if (!document.body) { setTimeout(boot, 50); return; }
     pill();
-    if (lang === 'en') setTimeout(apply, 1200);
+    setTimeout(apply, 1200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
