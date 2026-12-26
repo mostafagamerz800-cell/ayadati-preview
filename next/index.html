@@ -2797,7 +2797,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     var n;
     while ((n = w.nextNode())) {
       var pe = n.parentElement;
-      if (pe && pe.closest && pe.closest('#pf-lang-toggle')) continue;
+      if (pe && pe.closest && pe.closest('#pf-lang-toggle, #pf-install-bar')) continue;
       trNode(n);
     }
     trAttrs(root);
@@ -2823,6 +2823,8 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
       }
     });
     if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true, characterData:true});
+    /* Tell the rest of the page which language is now showing. */
+    try { document.dispatchEvent(new CustomEvent('pf-lang-change', {detail:{lang: lang}})); } catch(e) {}
   }
 
   function dateFieldStyle(){
@@ -2974,8 +2976,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 
 
 <script id="pf-install">
-/* Install prompt: shown once, in Arabic, and only when the browser actually offers an install.
-   Dismissing it remembers the choice, so it never comes back. */
+/* Install prompt: shown once, only when the browser actually offers an install, and always in the
+   language the site is currently in - headline, body and both buttons. Dismissing it remembers the
+   choice, so it never comes back. */
 (function(){
   /* Register the shell service worker on every visit. The push flow registers it too, but only
      after someone allows notifications; the shell must be cached for everyone, signed in or not. */
@@ -2991,32 +2994,49 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   }
   function drop(){ var b = document.getElementById('pf-install-bar'); if (b && b.parentNode) b.parentNode.removeChild(b); }
+  /* The prompt follows the site language: the same stored value the switch writes. */
+  function curLang(){ try { return localStorage.getItem('pf-lang') === 'en' ? 'en' : 'ar'; } catch(e){ return 'ar'; } }
+  var S = {
+    ar: { label:'تثبيت التطبيق', title:'ثبّت «عيادتي حالًا» على جهازك', body:'تفتح من أيقونة على شاشتك، بملء الشاشة، وتشتغل حتى لو النت فصل.', yes:'تثبيت', no:'لاحقًا', iosTitle:'أضف «عيادتي حالًا» إلى شاشتك', iosBody:'من زر المشاركة في سفاري، اختر «إضافة إلى الشاشة الرئيسية».', ok:'تمام' },
+    en: { label:'Install the app', title:'Install Ayadati Halan on your device', body:'Opens from an icon on your screen, full screen, and keeps working when the internet drops.', yes:'Install', no:'Later', iosTitle:'Add Ayadati Halan to your home screen', iosBody:'In Safari, tap Share, then “Add to Home Screen”.', ok:'OK' }
+  };
+  var refs = null;
+  function paintBar(){
+    if (!refs) return;
+    var s = S[curLang()], rtl = curLang() === 'ar';
+    refs.bar.dir = rtl ? 'rtl' : 'ltr';
+    refs.bar.setAttribute('aria-label', s.label);
+    refs.t1.textContent = s.title;
+    refs.t2.textContent = s.body;
+    refs.t1.style.textAlign = rtl ? 'right' : 'left';
+    refs.t2.style.textAlign = rtl ? 'right' : 'left';
+    refs.yes.textContent = s.yes;
+    if (refs.no) refs.no.textContent = s.no;
+  }
+  document.addEventListener('pf-lang-change', paintBar);
   if (decided() || standalone()) return;
   var deferred = null;
+  var BAR_CSS = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;background:#fffefa;border:1px solid rgba(16,57,49,.18);border-radius:16px;box-shadow:0 12px 32px rgba(16,57,49,.18);padding:14px 16px;display:flex;gap:12px;align-items:center;';
 
   function build(){
     if (document.getElementById('pf-install-bar')) return;
     if (!document.body) return;
     var bar = document.createElement('div');
     bar.id = 'pf-install-bar';
-    bar.dir = 'rtl';
     bar.setAttribute('role', 'dialog');
-    bar.setAttribute('aria-label', 'تثبيت التطبيق');
-    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;background:#fffefa;border:1px solid rgba(16,57,49,.18);border-radius:16px;box-shadow:0 12px 32px rgba(16,57,49,.18);padding:14px 16px;display:flex;gap:12px;align-items:center;';
+    bar.style.cssText = BAR_CSS;
     var text = document.createElement('div');
-    text.style.cssText = 'flex:1;min-width:0;text-align:right;';
+    text.style.cssText = 'flex:1;min-width:0;';
     var t1 = document.createElement('div');
     t1.style.cssText = 'font-weight:700;color:#103931;font-size:15px;';
-    t1.textContent = 'ثبّت «عيادتي حالًا» على جهازك';
     var t2 = document.createElement('div');
     t2.style.cssText = 'color:#4b5b56;font-size:13px;margin-top:3px;line-height:1.6;';
-    t2.textContent = 'تفتح من أيقونة على شاشتك، بملء الشاشة، وتشتغل حتى لو النت فصل.';
     text.appendChild(t1); text.appendChild(t2);
     var yes = document.createElement('button');
-    yes.type = 'button'; yes.textContent = 'تثبيت';
+    yes.type = 'button';
     yes.style.cssText = 'background:#103931;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;';
     var no = document.createElement('button');
-    no.type = 'button'; no.textContent = 'لاحقًا';
+    no.type = 'button';
     no.style.cssText = 'background:transparent;border:0;color:#4b5b56;font-size:14px;padding:10px 4px;cursor:pointer;font-family:inherit;';
     no.addEventListener('click', function(){ mark('later'); drop(); });
     yes.addEventListener('click', function(){
@@ -3026,7 +3046,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
       p.userChoice && p.userChoice.then(function(r){ mark(r && r.outcome === 'accepted' ? 'installed' : 'later'); drop(); }).catch(function(){ drop(); });
     });
     bar.appendChild(text); bar.appendChild(yes); bar.appendChild(no);
+    refs = { bar: bar, t1: t1, t2: t2, yes: yes, no: no };
     document.body.appendChild(bar);
+    paintBar();
   }
 
   window.addEventListener('beforeinstallprompt', function(e){
@@ -3042,16 +3064,29 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   if (ios && !standalone()) {
     setTimeout(function(){
       if (decided() || standalone()) return;
+      if (document.getElementById('pf-install-bar')) return;
       var bar = document.createElement('div');
-      bar.id = 'pf-install-bar'; bar.dir = 'rtl';
-      bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;background:#fffefa;border:1px solid rgba(16,57,49,.18);border-radius:16px;box-shadow:0 12px 32px rgba(16,57,49,.18);padding:14px 16px;display:flex;gap:12px;align-items:center;';
-      bar.innerHTML = '<div style="flex:1;min-width:0;text-align:right"><div style="font-weight:700;color:#103931;font-size:15px">أضف «عيادتي حالًا» إلى شاشتك</div><div style="color:#4b5b56;font-size:13px;margin-top:3px;line-height:1.6">من زر المشاركة في سفاري، اختر «إضافة إلى الشاشة الرئيسية».</div></div>';
+      bar.id = 'pf-install-bar';
+      bar.style.cssText = BAR_CSS;
+      var text = document.createElement('div');
+      text.style.cssText = 'flex:1;min-width:0;';
+      var t1 = document.createElement('div');
+      t1.style.cssText = 'font-weight:700;color:#103931;font-size:15px;';
+      var t2 = document.createElement('div');
+      t2.style.cssText = 'color:#4b5b56;font-size:13px;margin-top:3px;line-height:1.6;';
+      text.appendChild(t1); text.appendChild(t2);
       var ok = document.createElement('button');
-      ok.type = 'button'; ok.textContent = 'تمام';
+      ok.type = 'button';
       ok.style.cssText = 'background:#103931;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;';
       ok.addEventListener('click', function(){ mark('later'); drop(); });
-      bar.appendChild(ok);
+      bar.appendChild(text); bar.appendChild(ok);
+      refs = { bar: bar, t1: t1, t2: t2, yes: ok, no: null };
+      var s = S[curLang()];
+      /* the iOS hint has its own wording, so paint it before showing */
       document.body.appendChild(bar);
+      paintBar();
+      refs.t1.textContent = s.iosTitle;
+      refs.t2.textContent = s.iosBody;
     }, 3500);
   }
 })();
