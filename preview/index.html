@@ -2654,19 +2654,18 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     }
   }
   function flipDirs(on, root){
-    var scope = root || document;
-    var els = scope.querySelectorAll ? scope.querySelectorAll('[dir]') : [];
-    for (var i=0;i<els.length;i++){
-      var el = els[i];
-      if (el.closest && el.closest('#marketing-site')) continue;
-      if (on) {
-        if (el.getAttribute('dir') === 'rtl' && !el.__pfFlipped) { el.__pfFlipped = 1; el.setAttribute('dir','ltr'); }
-      } else if (el.__pfFlipped) {
-        el.__pfFlipped = 0; el.setAttribute('dir','rtl');
+    var st = document.getElementById('pf-ltr-style');
+    if (on) {
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'pf-ltr-style';
+        st.textContent = 'html[dir="ltr"] [dir="rtl"]{direction:ltr !important;}';
+        (document.head || document.documentElement).appendChild(st);
       }
+    } else if (st) {
+      st.remove();
     }
-  }
-  var _q=null, _qt=null;
+  }  var _q=null, _qt=null;
   function queue(node){
     if (!_q) _q=[];
     if (_q.length < 400) _q.push(node);
