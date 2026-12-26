@@ -2482,6 +2482,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 <script id="pf-lang">
 (function(){
   var KEY='pf-lang';
+  var DBG = (location.search.match(/pfdebug=([a-z,]+)/) || [])[1] || '';
+  var NO_DIR = DBG.indexOf('nodir') >= 0;
+  var NO_OBS = DBG.indexOf('noobs') >= 0;
   try {
     var _NF = Intl.NumberFormat;
     var forceLatn = function(loc){ return (typeof loc === 'string' && loc.indexOf('-u-nu-') < 0) ? loc + '-u-nu-latn' : loc; };
@@ -2695,10 +2698,10 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   function apply(){
     document.documentElement.lang = (lang === 'en' ? 'en' : 'ar');
     document.documentElement.dir = (lang === 'en' ? 'ltr' : 'rtl');
-    flipDirs(lang === 'en');
+    if (!NO_DIR) flipDirs(lang === 'en');
     walk(document.body);
     if (obs) obs.disconnect();
-    obs = new MutationObserver(function(muts){
+    obs = NO_OBS ? null : new MutationObserver(function(muts){
       if (lang !== 'en') return;
       for (var i=0;i<muts.length;i++){
         var m = muts[i];
@@ -2709,7 +2712,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
         }
       }
     });
-    obs.observe(document.body, {childList:true, subtree:true, characterData:true});
+    if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true, characterData:true});
   }
 
   function pill(){
