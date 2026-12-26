@@ -2666,6 +2666,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
       }
       else { want = toLatin(hasMonth(base) ? tokReplace(base) : base); }
       if (hit) { for (var si=0; si<SUF.length; si++) { want = want.split(SUF[si][0]).join(SUF[si][1]); } }
+      want = want.replace(/\u060C/g, ',').replace(/\u061B/g, ';');
       if (n.nodeValue !== want) n.nodeValue = want;
       n.__pfOut = want;
       if (hit) setDir(n.parentElement, true);
