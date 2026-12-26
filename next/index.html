@@ -2865,6 +2865,26 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
           return;
         }
       }
+      /* No theme button on this page, so take the empty end of the header row itself: the pill
+         docks at the far side from the brand block, inside the header, level with it. */
+      var hd = document.querySelector('header');
+      if (hd) {
+        var hr = hd.getBoundingClientRect();
+        var kids = hd.children;
+        if (hr.width > 120 && hr.height > 20 && kids && kids.length) {
+          var fr = kids[0].getBoundingClientRect();
+          var lr = kids[kids.length - 1].getBoundingClientRect();
+          var brandMid = (Math.min(fr.left, lr.left) + Math.max(fr.right, lr.right)) / 2;
+          var vw = window.innerWidth || 800;
+          var vh2 = window.innerHeight || 800;
+          b.style.visibility = (hr.bottom > 8 && hr.top < vh2 - 8) ? 'visible' : 'hidden';
+          b.style.top = Math.round(hr.top + (hr.height - 32) / 2) + 'px';
+          if (brandMid < vw / 2) { b.style.left = 'auto'; b.style.right = Math.round(vw - hr.right) + 'px'; }
+          else { b.style.left = Math.round(hr.left) + 'px'; b.style.right = 'auto'; }
+          b.style.height = '32px'; b.style.minWidth = '44px';
+          return;
+        }
+      }
       b.style.visibility = 'visible';
       b.style.top = '12px'; b.style.left = '12px'; b.style.right = 'auto';
       b.style.height = '32px'; b.style.minWidth = '44px';
