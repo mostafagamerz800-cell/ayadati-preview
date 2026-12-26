@@ -135,7 +135,7 @@ function pushReminders() {
         var sub;
         try { sub = JSON.parse(raw); } catch (e) { return; }
         var res = pushSend_(sub, {
-          title: 'تذكير بموعدك في ' + name,
+          title: 'تذكير بموعدك',
           body: 'موعدك اليوم الساعة ' + when + '. اضغط لتأكيد الحضور.',
           url: PUSH_APP + '?v=push#/patient?confirm=' + encodeURIComponent(b.id) + '&clinic=' + encodeURIComponent(clinic),
           tag: 'rem-' + b.id,
