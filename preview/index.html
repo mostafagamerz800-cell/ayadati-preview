@@ -2671,11 +2671,16 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (_q.length < 400) _q.push(node);
     if (_qt) return;
     _qt = setTimeout(function(){
-      _qt=null; var batch=_q||[]; _q=null;
-      for (var i=0;i<batch.length;i++){
-        var n=batch[i];
-        if (n.nodeType===3) trNode(n); else if (n.nodeType===1) { if (lang==='en') flipDirs(true, n); walk(n); }
+      _qt=null; var batch=_q||[]; _q=null; var i=0;
+      function step(){
+        var end = Math.min(i+100, batch.length);
+        for (; i<end; i++){
+          var n = batch[i];
+          if (n.nodeType===3) trNode(n); else if (n.nodeType===1) walk(n);
+        }
+        if (i < batch.length) setTimeout(step, 16);
       }
+      step();
     }, 180);
   }
   function walk(root){
@@ -2711,7 +2716,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
         }
       }
     });
-    if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true, characterData:true});
+    if (!NO_OBS) obs.observe(document.body, {childList:true, subtree:true});
   }
 
   function pill(){
