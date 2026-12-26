@@ -104,6 +104,7 @@
   }
   var PRE=[["سعر الكشف ","Consultation fee "],["· مدة الكشف ","· Visit length "],["مدة الكشف ","Visit length "]];
   var SUF=[[" ج.م"," EGP"]];
+  var LATIN_DIGITS = true;
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
   function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
@@ -120,7 +121,8 @@
       if (n.nodeValue !== want) n.nodeValue = want;
       if (hit) setDir(n.parentElement, true);
     } else {
-      if (n.nodeValue !== base) n.nodeValue = base;
+      var wantAr = LATIN_DIGITS ? toLatin(base) : base;
+      if (n.nodeValue !== wantAr) n.nodeValue = wantAr;
       setDir(n.parentElement, false);
     }
   }
