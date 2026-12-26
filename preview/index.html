@@ -2614,6 +2614,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     "الجمعة":"Friday",
     "تاريخ آخر":"Other date",
     "عرض باقي المواعيد":"Show more times",
+    "راجع بيانات الحجز":"Review your booking",
+    "رقم المحمول":"Mobile number",
+    "بعد اختيار الوقت ستظهر بيانات تأكيد الحجز.":"The booking details appear once you pick a time.",
     "لمحة عن الطبيب":"About the doctor",
     "مواعيد العمل":"Working hours",
     "احجز في هذه العيادة":"Book at this clinic",
@@ -2635,6 +2638,9 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
   var PRE=[["سعر الكشف ","Consultation fee "],["· مدة الكشف ","· Visit length "],["مدة الكشف ","Visit length "]];
   var SUF=[[" ج.م"," EGP"],[" دقيقة"," min"],[" ساعة"," hour"]];
   var LATIN_DIGITS = false;
+  var TOK={"يناير":"January","فبراير":"February","مارس":"March","أبريل":"April","مايو":"May","يونيو":"June","يوليو":"July","أغسطس":"August","سبتمبر":"September","أكتوبر":"October","نوفمبر":"November","ديسمبر":"December","السبت":"Saturday","الأحد":"Sunday","الاثنين":"Monday","الثلاثاء":"Tuesday","الأربعاء":"Wednesday","الخميس":"Thursday","الجمعة":"Friday"};
+  function tokReplace(s){ return s.replace(/[\u0600-\u06FF]+/g, function(w){ return TOK[w] || w; }); }
+  function hasMonth(s){ for (var k in TOK) { if (s.indexOf(k) >= 0) return true; } return false; }
   var AR='٠١٢٣٤٥٦٧٨٩', EN='0123456789';
   function toLatin(s){ return s.replace(/[٠-٩]/g, function(d){ return EN.charAt(AR.indexOf(d)); }); }
   function toArabic(s){ return s.replace(/[0-9]/g, function(d){ return AR.charAt(EN.indexOf(d)); }); }
@@ -2646,7 +2652,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     if (lang === 'en') {
       var k = base.trim();
       var hit = lookup(k);
-      var want = toLatin(hit ? hit : base);
+      var want = toLatin(hit ? hit : (hasMonth(base) ? tokReplace(base) : base));
       if (hit) { for (var si=0; si<SUF.length; si++) { want = want.split(SUF[si][0]).join(SUF[si][1]); } }
       if (n.nodeValue !== want) n.nodeValue = want;
       if (hit) setDir(n.parentElement, true);
@@ -2667,7 +2673,7 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
         var base = el.__pfArA[a];
         if (lang === 'en') {
           var k = base.trim(); var hit = lookup(k);
-          var want = toLatin(hit ? hit : base);
+          var want = toLatin(hit ? hit : (hasMonth(base) ? tokReplace(base) : base));
           if (el.getAttribute(a) !== want) el.setAttribute(a, want);
         } else if (el.getAttribute(a) !== base) {
           el.setAttribute(a, base);
