@@ -2856,5 +2856,64 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
 })();
 </script>
 
+
+<script id="pf-invite-who">
+/* The reception invitation says who is inviting before the invitee confirms: the clinic's name
+   and the doctor's name, read from the invitation itself and falling back to the clinic card. */
+(function(){
+  var ID='pf-invite-who', lastId='', data=null, busy=false;
+  function env(){ return window.PF_ENV || {}; }
+  function base(){ var e=env(); return 'https://firestore.googleapis.com/v1/projects/'+e.project+'/databases/'+encodeURIComponent(e.db)+'/documents'; }
+  function idFromHash(){ var m=(location.hash||'').match(/^#\/invite-reception\/([A-Za-z0-9_-]{1,128})$/); return m?m[1]:''; }
+  function str(d,k){ var v=d&&d.fields&&d.fields[k]; return v&&v.stringValue?v.stringValue:''; }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function load(id){
+    if(busy) return; busy=true;
+    (async function(){
+      try{
+        var tok='';
+        try{ tok=window.__idToken?await window.__idToken():''; }catch(e){ tok=''; }
+        var r=await fetch(base()+'/receptionInvites/'+encodeURIComponent(id),{headers:tok?{Authorization:'Bearer '+tok}:{}});
+        var j=r.ok?await r.json():null;
+        var clinic=str(j,'clinicName'), doctor=str(j,'doctorName'), cid=str(j,'clinicId');
+        if(cid&&(!clinic||!doctor)){
+          try{
+            var d=await fetch(base()+'/clinicDirectory/'+encodeURIComponent(cid)+'?key='+encodeURIComponent(env().key||''));
+            if(d.ok){ var dj=await d.json(); if(!clinic) clinic=str(dj,'name'); if(!doctor) doctor=str(dj,'doctorName'); }
+          }catch(e){}
+        }
+        data={clinic:clinic,doctor:doctor}; lastId=id;
+      }catch(e){ data={clinic:'',doctor:''}; lastId=id; }
+      busy=false;
+    })();
+  }
+  function paint(){
+    var id=idFromHash(), box=document.getElementById(ID);
+    if(!id){ if(box) box.remove(); lastId=''; data=null; return; }
+    var panel=document.querySelector('main.admin-app section.ops-panel');
+    if(!panel){ if(box) box.remove(); return; }
+    var h1=panel.querySelector('h1');
+    if(!h1||h1.textContent.indexOf('فريق الاستقبال')<0){ if(box) box.remove(); return; }
+    var btn=null, bs=panel.querySelectorAll('button');
+    for(var i=0;i<bs.length;i++){ if(bs[i].textContent.indexOf('افتح بوابة الاستقبال')>=0){ btn=bs[i]; break; } }
+    if(!btn){ if(box) box.remove(); return; }
+    if(lastId!==id) load(id);
+    if(!data) return;
+    if(!box){
+      box=document.createElement('p');
+      box.id=ID; box.dir='rtl';
+      box.style.cssText='margin:0 0 16px;padding:12px 14px;border-radius:12px;background:rgba(31,140,126,0.08);border:1px solid rgba(31,140,126,0.35);font-size:15px;line-height:1.9;';
+      btn.parentNode.insertBefore(box,btn);
+    }
+    var who=data.clinic||data.doctor||'';
+    if(!who){ box.textContent='لم نتمكن من قراءة اسم العيادة.'; return; }
+    var html='العيادة: <b>'+esc(who)+'</b>';
+    if(data.clinic&&data.doctor) html+=' · الطبيب: '+esc(data.doctor);
+    box.innerHTML=html;
+  }
+  setInterval(paint, 900);
+})();
+</script>
+
 </body>
 </html>
