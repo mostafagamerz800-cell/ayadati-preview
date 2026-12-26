@@ -11,6 +11,11 @@
     NF.prototype = _NF.prototype;
     NF.supportedLocalesOf = _NF.supportedLocalesOf;
     Intl.NumberFormat = NF;
+    var _DTF = Intl.DateTimeFormat;
+    var DTF = function(loc, opts){ return new _DTF(forceLatn(loc), opts); };
+    DTF.prototype = _DTF.prototype;
+    DTF.supportedLocalesOf = _DTF.supportedLocalesOf;
+    Intl.DateTimeFormat = DTF;
     ['toLocaleString','toLocaleDateString','toLocaleTimeString'].forEach(function(m){
       var orig = Date.prototype[m];
       Date.prototype[m] = function(loc, opts){ return orig.call(this, forceLatn(loc || 'ar-EG'), opts); };
