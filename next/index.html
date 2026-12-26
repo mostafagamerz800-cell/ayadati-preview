@@ -2838,15 +2838,41 @@ function BL({onChoose:e}){return(0,Q.jsxs)(`main`,{className:`portal-gateway`,di
     var b = document.createElement('button');
     b.id = 'pf-lang-toggle';
     b.type = 'button';
-    b.setAttribute('style','position:fixed;top:10px;inset-inline-start:10px;z-index:99998;display:inline-flex;gap:6px;align-items:center;padding:5px 11px;border-radius:999px;border:1px solid #d9e2db;background:rgba(255,255,255,.94);color:#123f35;font:inherit;font-size:12.5px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(16,57,49,.10)');
+    /* It sits in the header, in the gap the theme button leaves, and it is fixed so scrolling
+       never moves it. Its place is measured from the theme button itself, because that button
+       moves with the breakpoint: on a phone it is the 44px circle at the top-left, on a desktop
+       it is the smaller one further in. If a page has no theme button, it falls back to the
+       top-left corner of the page, never over the logo on the other side. */
+    b.setAttribute('style','position:fixed;z-index:99998;display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:0 11px;height:32px;min-width:44px;border-radius:999px;border:1px solid var(--polish-line,#d9e2db);background:var(--polish-surface,rgba(255,255,255,.94));color:var(--polish-ink,#123f35);font:inherit;font-size:12.5px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(16,57,49,.10)');
     function paint(){ b.textContent = (lang === 'en' ? 'عربي' : 'EN'); b.setAttribute('aria-label', lang === 'en' ? 'التبديل إلى العربية' : 'Switch to English'); }
+    function place(){
+      var t = document.querySelector('.theme-toggle');
+      if (t) {
+        var r = t.getBoundingClientRect();
+        if (r.width > 0) {
+          var h = Math.round(r.height);
+          b.style.top = Math.round(r.top) + 'px';
+          b.style.left = Math.round(r.left + r.width + 8) + 'px';
+          b.style.right = 'auto';
+          b.style.height = Math.max(28, h - 8) + 'px';
+          b.style.minWidth = Math.max(44, h - 8) + 'px';
+          return;
+        }
+      }
+      b.style.top = '12px'; b.style.left = '12px'; b.style.right = 'auto';
+      b.style.height = '32px'; b.style.minWidth = '44px';
+    }
     b.addEventListener('click', function(){
       lang = (lang === 'en' ? 'ar' : 'en');
       try { localStorage.setItem(KEY, lang); } catch(e) {}
-      paint(); apply();
+      paint(); apply(); place();
     });
     paint();
     document.body.appendChild(b);
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('orientationchange', place);
+    setInterval(place, 1200);
   }
 
   function boot(){
