@@ -1466,3 +1466,19 @@ the fade; the signed-in detector was flipping true repeatedly on the directory a
 - Fonts: Tajawal registered twice per weight for 400/500/700 = 6 faces for one family on one page.
 - Images: `img-2a7c3b9df4.png` (twice) and `img-18929af6f8.png` (320x364) are downloaded and never displayed; a large base64 PNG is inlined in the CSS.
 - Script: `/workspace/shot/coverage-pass.mjs`.
+
+## 2026-12-31 16:04 - batch 1 on branch `batch-1` (not deployed)
+
+- The internal material moved off the published branch: `docs/`, `preview/`, `walks/`, `node_modules/`, `prev-build.html`, `firestore.rules.draft`, `worker/` now live on branch `internal` (pushed) and in a working copy at `/workspace/clinic-internal/`. The published branch keeps only the site. 309 files, 61,455 lines left the published tree.
+- Branch `batch-1` holds the fixes, verified on a local server, waiting for the word to deploy.
+- A1/A2: the visitor overlay now waits for the app's own ready state (`#clinic-boot` hidden + a real screen inside `#root` with size), not a 60-character count. `ux-fixes` no longer forces `#/directory` 700 ms after launch - a signed-out visitor keeps the marketing surface, and the installed app no longer opens one page and jumps to another.
+- A3/A4: one visible boot screen (`#aya-boot-static`) with one clock: plain until 20 s, «التحميل بطيء على هذا الاتصال… ما زلنا نحاول.» and a retry after 20 s, «الصفحة بطيئة في الفتح…» after 45 s. `#clinic-boot` keeps only the readiness API and never draws its own error. Retry no longer reloads: it re-inserts the app script in place, so a cached bundle is not downloaded again. Verified locally by blocking the bundle: plain at 10 s, slow at 22 s, failed at 48 s, and the retry replaced the script without a navigation.
+- B6: `aya-inline` 123.6 KB -> 71.7 KB (the 458-pair Arabic-English dictionary, the text walker, the MutationObserver and the language switch are gone; nothing after them used them). Three orphan bundles deleted (`app-da2694b789.js` 1.3 MB, `app-8971703901.js` 717 KB, `asrWorker` 810 KB) - no HTML referenced them.
+- B1: `noindex` removed from index.html and landing.html.
+- B7: book.html now says «موقع العيادة» like every other maps link.
+- B8 (copy half only): the booking page no longer promises cancelling from «حجوزاتي», which needs an account the page never creates; it says «لتغيير الميعاد أو إلغاء الحجز، تواصل مع العيادة قبل ميعاد الكشف.»
+- C4: the booking diagnostic array no longer carries the patient's full phone; it carries the first four digits and an ellipsis.
+- C1: the malformed API-key fallback in the verification card (`...KT2gZ-2t...`) is corrected to the real key.
+- Not done, with reasons: B3 (the InstaPay number is the payment destination shown to patients - removing it without a server-side replacement stops people paying); C3 (`/doctors/` is a doctor-facing marketing page that also loads the 457 KB app bundle - it needs a decision, not a redirect); B2's robots/sitemap left as they are per the doctor; the CSS purge and the 457 KB bundle need a real build, not hand edits.
+- Correction to the audit: the "three images that download and are never displayed" are the boot logo (`img-18929af6f8.png`, used by `#boot-mark`) and the favicon/logo pair (`img-2a7c3b9df4.png`, used by `/doctors/`). They were reported `shown:false` because the boot screen and those pages were hidden at measurement time. Deleting them would break the boot screen.
+- Fonts are not duplicated: the 6 @font-face blocks are 3 weights x 2 subsets (Arabic and Latin), which is how the face is cut. They are inlined as base64 inside the CSS (~78 KB of the 334 KB), which is worth moving to separate .woff2 files in the rebuild.
