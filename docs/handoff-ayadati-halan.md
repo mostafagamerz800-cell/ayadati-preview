@@ -1679,3 +1679,28 @@ Cleanup, verified in the console: account deleted; `clinics/clinic-kdd0ojjnqc` d
 `clinic-f84r64g0eq`, `clinic-yrt8l4qcuc`. Console lesson: the document menu has TWO entries -
 «Delete document» (removes the doc and nested data, confirm with «Start delete») and «Delete document
 fields» (leaves an empty shell that keeps the parent doc alive). Use the first one.
+
+## Draft survives the tab; dashboard banner and digits (2027-01-01)
+
+`b22f3ee`, `9b5d4d2`, `1385dba`, `8975068`.
+
+join.html now opens the app session the moment the account is created, keeps the draft in
+`localStorage ayaJoinDraft` instead of the tab, hides the password box when a session exists, and
+forces `getIdToken(true)` before writing the clinic - without the refresh the token still carried
+`email_verified:false` and the clinic write failed with «تعذّر حفظ بيانات العيادة».
+
+Verified: form in one tab, that tab closed, mail link opened in another tab, join.html opened in a
+third - resumed at «فعّل بريدك» with the email filled, no password box, one click wrote the clinic
+and landed on `/#/dashboard`. The draft does not cross devices; finishing on the phone still needs
+the computer's browser.
+
+Dashboard: the banner gated on `status!=='active'`, so a `pending` clinic read «العيادة موقوفة».
+Now only `status==='suspended'` shows that; pending falls through to «عيادتك في المراجعة» with the
+missing-items list. `window.__ar` (index.html) converted every digit to Arabic-Indic and the money
+cards used it; it now keeps Western digits and converts Arabic-Indic back. Verified on a live
+pending clinic: «عيادتك في المراجعة … تبقّى أن تكمل: رقم القيد في النقابة، صورة شهادة القيد» and
+«0 ج.م» on both money cards (`/downloads/cloud-browser-20261231-222305.png`).
+
+Console cleanup after each walk: delete the clinic doc with «Delete document» → «Start delete»
+(removes nested data), delete `users/<uid>`, delete the auth account. `clinics` must be back to
+`clinic-4rot386rvs`, `clinic-f84r64g0eq`, `clinic-yrt8l4qcuc`.
