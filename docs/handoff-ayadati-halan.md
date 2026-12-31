@@ -1531,3 +1531,19 @@ the fade; the signed-in detector was flipping true repeatedly on the directory a
 - Cleanup: the test account `mostafagamerz800+qa3@gmail.com` (uid `uk7v5sakpJdauQq3UkTFZpC0tMD2`) is deleted from Authentication. No clinic document exists from any attempt.
 - Page change made during the walk: the draft survives the verification round-trip in sessionStorage without the password; the verify panel asks for the password again.
 - Next: read `validClinic` in full from the console, satisfy it in `writeClinic`, rerun the walk, then step two (entries repointed + InstaPay out of the bundle with its rules publish).
+
+## 2026-12-31 16:44 — the join walk passes, and the identity is one family
+
+**The clause that refused it.** `validClinic` (live ruleset, lines 191-237) requires `openFrom` and `openTo` to be strings matching `^[0-9]{2}:[0-9]{2}$`. The page wrote integers (540 / 1260). Rule is right; the page now sends `'09:00'` / `'21:00'`.
+
+**A second fault, found on the way.** `join.html` built its lookup call as `AUTH + 'accounts:lookup'` while `AUTH` already ends in `accounts:` - a doubled prefix, 404, and the page showed «Failed to fetch» after a correct sign-in. Fixed to `AUTH + 'lookup'`. Without this the page could never have reached the clinic write at all.
+
+**The walk, on the live site, with a fresh account** (`mostafagamerz800+qa7@gmail.com`, uid `eWQ4Z4AqpqUOzZjqhNGuqdnMWV72`): account created, mail arrives, link verifies (200), sign-in 200, lookup 200, `POST clinics?documentId=clinic-x21sthz8ha` 200, and the page lands on «عيادتك في المراجعة» with the email in it. Screenshot: `walk-qa7-review.png`. The doctor path from a cold visitor to "under review" now works end to end on the live backend.
+
+**Cleanup, done before anything else.** The clinic document `clinics/clinic-x21sthz8ha` is deleted through the console (the collection now lists only `yrt8l4qcuc`, the QA clinic the user asked to keep). The test account is deleted (`INVALID_LOGIN_CREDENTIALS` on a sign-in attempt afterwards). No `users/{uid}` document was created - see the open defect below.
+
+**Open defect, not fixed:** after the clinic write succeeds the page also tries to create `users/{uid}`, and the rules answer `403`. The flow still reaches the review screen, but the doctor has no profile document. Needs the same field-by-field treatment against the `users` create rule.
+
+**Icon identity, done and live (commit `19ecdba`).** The app already ships exactly one family: 59 icons, one set, 24 px, stroke 2, round caps and joins. The bottom bar and the header come from it. The outliers were hand-drawn inline SVGs on the static pages, now replaced with the family's own paths: `doctors/index.html` (12), `index.html` (12 - same drawings, page the user did not list but the directory shows them), `assets/visitor-directory.js` (menu, moon, bell, search, and the rating star, which was the text character ★), `assets/aya-chrome.js` (the shared header menu, which is the only icon book.html and track.html show). Cache versions bumped (`aya-chrome.js?v=2`, `visitor-directory.js?v=14`, shell cache `aya-shell-2026-12-31-1637`). Before/after evidence: `icons-old-new.png`, `ic-pair-directory.png`, `ic-pair-doctors.png`.
+
+**Next, in this order:** (1) the two defects main just sent - Arabic-Indic digits on every app screen, and the «العيادة» row off the booking and tracking pages; (2) the `users/{uid}` 403 above; (3) step two - entries repointed at join.html, InstaPay out of the bundle with its rules publish; (4) the rebuild; (5) the spam guard, whose words still need the doctor's approval.
