@@ -1656,3 +1656,26 @@ unverified («لم يُؤكَّد البريد بعد»), so the mail step canno
 
 Cleanup: accounts `+qa14` and `+qa15` deleted; `clinics` back to the three baseline documents
 `clinic-4rot386rvs`, `clinic-f84r64g0eq`, `clinic-yrt8l4qcuc` (read in the console).
+
+## Registration walk, end to end (2026-12-31 late, `5003715`)
+
+Done in one browser (cloud browser, Gmail signed in there, so the mail link is clicked in the same
+session that holds the page). The draft lives in `sessionStorage ayaJoinDraft`, so the tab must stay
+alive; navigating away and back to join.html resumes at «فعّل بريدك» with the email filled in.
+
+Observed, in order: form -> account created -> «فعّل بريدك» -> mail link clicked («تم إثبات ملكية
+بريدك الإلكتروني») -> back to join.html, password re-entered, «تحققت من بريدي» -> clinic written ->
+signed in -> `/#/doctor` -> the app redirects to `/#/dashboard` with «لوحة العيادة» for
+«عيادة د. سامي اختبار» and the banner «العيادة موقوفة: لا تظهر عيادتك للمرضى الآن. بياناتك وحجوزاتك
+السابقة محفوظة.», plus the 7-step quick tour. Screenshots `/downloads/cloud-browser-20261231-220950.png`
+(tour up) and `...-220956.png` (clean).
+
+Fragility worth telling the doctor about: if he opens the verification mail on his phone instead of
+the same tab, the draft is gone and the page says «افتح الصفحة من جديد وأكمل بيانات العيادة» - he
+would re-enter everything. He also has to type his password a second time after verifying.
+
+Cleanup, verified in the console: account deleted; `clinics/clinic-kdd0ojjnqc` deleted with its
+`members` subcollection; `users/<uid>` deleted; `clinics` back to `clinic-4rot386rvs`,
+`clinic-f84r64g0eq`, `clinic-yrt8l4qcuc`. Console lesson: the document menu has TWO entries -
+«Delete document» (removes the doc and nested data, confirm with «Start delete») and «Delete document
+fields» (leaves an empty shell that keeps the parent doc alive). Use the first one.
