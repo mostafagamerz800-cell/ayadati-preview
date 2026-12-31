@@ -1590,3 +1590,17 @@ so a doctor's pointer is only allowed when the account already holds a membershi
 **Open, with the exact code location:** the app's bottom bar is built from pointer existence (`f ? الطابور/#/doctor : الأطباء/#/reception`, `f ? لوحة العيادة/#/dashboard : حجوزاتي/#/patient`), not from the pointer's role or the clinic's `status`. That is why a patient keeps clinic items and why a `pending` clinic shows a live queue. Fix needs a signed-in session to verify, because the app still does not boot signed out.
 
 **Also open:** ~10 older `users` documents and `clinic-f84r64g0eq` need listing field by field for main (read-only, no deletions); the console offers one document at a time.
+
+## 2026-12-31 17:51 — the signed-out boot hang, measured
+
+Reproduced in a clean profile at `/#/doctor`, 20 s, no session:
+- No console errors, no page errors, no failed requests, nothing pending at 20 s.
+- IndexedDB opens succeed: `firebaseLocalStorageDb` opens (five times, one at version 1) and `validate-browser-context-for-indexeddb-analytics-module` opens. So persistence is not the blocker.
+- `#clinic-boot` is hidden (`window.__clinicBoot.appReady()` fired) and `#aya-boot-static` is gone, so the shell thinks the app is ready.
+- `#root` holds `<main class="clinic-loading" id="loading-screen">` and nothing else, for ever.
+
+The bundle calls `authStateReady()` (Auth SDK: resolves from the first `onAuthStateChanged`). The app's gate renders the loading screen until that settles, and it never does, with no network and no error. Root cause is inside the bundled SDK's initialization, not in page code and not in the rules. Finding it properly means instrumenting a local copy of the bundle around `authStateReady` - a real job, not a quick patch, and the source repo is older than the deployed bundle.
+
+Per main's instruction, the fallback is the door on the boot screen (option 2), which needs approved copy.
+
+Visitor-directory routing, for the record: `onDirectoryRoute()` in `assets/visitor-directory.js` accepts only `''`, `#`, `#/` and `#/directory`, so `#/doctor` correctly leaves the overlay out of the way and the app's own signed-out screen is expected to take over - which it never does.
