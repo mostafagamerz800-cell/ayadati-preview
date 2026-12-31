@@ -1567,3 +1567,26 @@ Commits on `main`: `47fb9b3`, `7dc65b7`, `b68bbdc`, `c47fbf0`, `4784c5f`, `f2a89
 **Console access facts.** The rules editor is only reachable through config-h (`mostafagamerz800@gmail.com`); config-c (`ayadatihalan@gmail.com`) gets "project does not exist or you do not have permission". The rules deep link redirects to /overview; go in through Firestore → Rules tab. The ruleset is 96,634 chars and the DOM only exposes the visible slice - read it through `document.querySelector('.cm-content').cmView.view.state.doc.toString()`.
 
 **Next:** the pointer walk (fresh account, verify, clinic, pointer, review screen, then delete both), then the oval bar and the drawn icon sheet at 24/32 plus header, as a separate design delivery.
+
+## 2026-12-31 17:47 — the doctor path is proven end to end, and the pointer rule is understood
+
+**The users 403 was two clauses, not one.** `validPointer` requires exactly `['clinicId','role','updatedAt']` with `updatedAt is int` - the page was sending two fields. Behind that, the users rule ends with:
+
+```
+getAfter(/databases/$(database)/documents/clinics/$(clinicId)/members/$(uid)).data.role
+  == request.resource.data.role
+```
+
+so a doctor's pointer is only allowed when the account already holds a membership in that clinic. The page wrote clinic → pointer with nothing in between, so it could never pass. `writeClinic` now does clinic → `clinics/{id}/members/{uid}` `{role:'doctor'}` → pointer. Commit `f7cea5b`, then `e919766`/`fe1b4c3` for the review-card email.
+
+**Proven on the live site** (account `mostafagamerz800+qa11@gmail.com`, walk script `walk11.mjs`): `clinics` 200, `clinics/.../members` 200, `users` 200, review screen «عيادتك في المراجعة». Rule chain also proved in isolation: membership + three-field pointer 200; missing `updatedAt` 403; one extra field 403.
+
+**Cleanup, verified after the fact.** Test clinic `clinic-3834txp94y`, its member doc and the pointer deleted; account deleted. `clinics` holds exactly `clinic-4rot386rvs`, `clinic-f84r64g0eq`, `clinic-yrt8l4qcuc`.
+
+**Console facts that save time next run.** Deleting a document from the console: navigate to `.../data/~2Fclinics~2F<id>` then one script clicks `actions for <id>` → `Delete document` → `Start delete`. Subcollection docs need their own path. Client rules forbid deleting `clinics` and `users` docs, and `members` delete is admin-only, so every test leaves console work.
+
+**Review-card email.** Three attempts: `<bdi dir="ltr">` alone leaves the RTL full stop at the far left (reads as a dot in front of the address); RLM before and after the stop changes nothing; removing the stop fixes it. Current markup: `<bdi id="j-review-mail" dir="ltr"></bdi></p>`.
+
+**Open, with the exact code location:** the app's bottom bar is built from pointer existence (`f ? الطابور/#/doctor : الأطباء/#/reception`, `f ? لوحة العيادة/#/dashboard : حجوزاتي/#/patient`), not from the pointer's role or the clinic's `status`. That is why a patient keeps clinic items and why a `pending` clinic shows a live queue. Fix needs a signed-in session to verify, because the app still does not boot signed out.
+
+**Also open:** ~10 older `users` documents and `clinic-f84r64g0eq` need listing field by field for main (read-only, no deletions); the console offers one document at a time.
