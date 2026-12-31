@@ -1507,3 +1507,12 @@ the fade; the signed-in detector was flipping true repeatedly on the directory a
 - What a fresh visitor is supposed to get: the app's own public home draws a booking directory, but for a signed-out visitor the app is not needed at all - the directory overlay, book.html and track.html are static and cheap. The app is only needed for signed-in users and for `#/join`. That is the shape the rebuild should take: do not load the 457 KB bundle for a signed-out visitor, and give `#/join` its own small page (or a bundle-free form) that does not depend on Firebase Auth persistence to draw.
 - The fix is a source change, not a bundle patch: race the auth init with a timeout, fall back to session or in-memory persistence when local persistence does not come up, and never let a pending auth callback hold the UI hostage. Patching minified auth initialisation on a live app is not something to do by hand.
 - Probes: `walks/probe-boot.mjs`, `walks/probe-boot2.mjs`, `walks/probe-boot3.mjs`.
+
+## 2026-12-31 16:18 - standalone join page on branch `join-page`
+
+- `join.html` (11.5 KB, one file): no app bundle, no Firebase SDK, no service-worker dependency. REST only - `accounts:signUp`, `accounts:sendOobCode` (VERIFY_EMAIL), `accounts:lookup` (emailVerified), Firestore REST for the clinic and the `users/{uid}` pointer. Because there is no Auth SDK, the local-persistence hang that freezes the app cannot happen on this page.
+- Same fields as the app (doctor name, specialty 25, price, mobile, governorate 26, center, address, Maps link, email, password), same validation, same formal Arabic messages.
+- Clinic write follows the live rule read from the console: keys inside `validClinic`, `ownerUid` = new uid, `status: 'pending'`, phone `+201[0125]xxxxxxxx` for `validPhone`; plus `users/{uid}` `{role:'doctor', clinicId}`.
+- Local measurement at 390 wide, 9 KB/s, 300 ms latency, cold cache: ready in 1.6 s, 13 KB total.
+- NOT WALKED YET: the live account -> verification mail -> clinic write -> «عيادتك في المراجعة» path in a clean profile, then deleting the account and the clinic. That is the next run's first job, and it must include the cleanup in the same run.
+- Also on branch `guard-1` (`f04cbf6`): same-phone-same-day and an hourly burst limit on book.html, plus the cancellation/no-show note. Its words need the doctor's approval before it ships - it is a policy statement.
