@@ -1547,3 +1547,23 @@ the fade; the signed-in detector was flipping true repeatedly on the directory a
 **Icon identity, done and live (commit `19ecdba`).** The app already ships exactly one family: 59 icons, one set, 24 px, stroke 2, round caps and joins. The bottom bar and the header come from it. The outliers were hand-drawn inline SVGs on the static pages, now replaced with the family's own paths: `doctors/index.html` (12), `index.html` (12 - same drawings, page the user did not list but the directory shows them), `assets/visitor-directory.js` (menu, moon, bell, search, and the rating star, which was the text character ★), `assets/aya-chrome.js` (the shared header menu, which is the only icon book.html and track.html show). Cache versions bumped (`aya-chrome.js?v=2`, `visitor-directory.js?v=14`, shell cache `aya-shell-2026-12-31-1637`). Before/after evidence: `icons-old-new.png`, `ic-pair-directory.png`, `ic-pair-doctors.png`.
 
 **Next, in this order:** (1) the two defects main just sent - Arabic-Indic digits on every app screen, and the «العيادة» row off the booking and tracking pages; (2) the `users/{uid}` 403 above; (3) step two - entries repointed at join.html, InstaPay out of the bundle with its rules publish; (4) the rebuild; (5) the spam guard, whose words still need the doctor's approval.
+
+## 2026-12-31 16:52 — one directory, one font, one number system, and the pointer rule read
+
+Commits on `main`: `47fb9b3`, `7dc65b7`, `b68bbdc`, `c47fbf0`, `4784c5f`, `f2a8985`. All confirmed on the served files, not only pushed.
+
+**Consolidation (main's decision, applied).** `/demo/` and `/landing.html` deleted (both 404 live). `/doctors/` no longer loads `visitor-directory.js` - it is the doctors' sales page, its button «افتح التطبيق» points at `/`. The decorative preview card with «احجز مع الطبيب» removed from `/` and `/doctors/` (it was `aria-hidden` decoration, which is why tapping it did nothing).
+
+**Western digits.** The bundle's 51 `toLocaleString('ar-EG')` calls and `book.html`'s 3 now use `ar-EG-u-nu-latn`. Verified on the served bundle and on the booking page («150 جنيه», «09:40»).
+
+**The «العيادة» row** removed from `track.html`. `book.html` never had that row; it shows the doctor's name, specialty, address, price and a maps link.
+
+**Fonts.** `Arial,sans-serif` alone (4 places: index, join, screen, app CSS) and `Tahoma,Arial,sans-serif` (1) now start with Tajawal; `--font-sans` in `app-843141bbe0.css` was Tailwind's system stack and is now Tajawal (3 rules used it); 10 `font-weight:600` became 700 because Tajawal has no 600. Left as-is on purpose: `ui-monospace/Menlo/Consolas` for LTR numerals.
+
+**Booking page.** The days strip was a horizontal scroller with no end padding, so the last chip was sliced. It wraps to two rows now - all seven days whole. Added «جارٍ تحميل المواعيد…» while slots load; the «لا توجد مواعيد متاحة» line already existed but the page was blank for ~5 s before it appeared, which is what read as "nothing there".
+
+**The `users/{uid}` 403, root cause.** Rule requires `validPointer(d, uid)`: keys exactly `['clinicId','role','updatedAt']`, `updatedAt is int`. The page wrote only `role` and `clinicId`. It now sends `updatedAt: Date.now()`. Rule unchanged. **Not yet re-walked** - that is the proof owed.
+
+**Console access facts.** The rules editor is only reachable through config-h (`mostafagamerz800@gmail.com`); config-c (`ayadatihalan@gmail.com`) gets "project does not exist or you do not have permission". The rules deep link redirects to /overview; go in through Firestore → Rules tab. The ruleset is 96,634 chars and the DOM only exposes the visible slice - read it through `document.querySelector('.cm-content').cmView.view.state.doc.toString()`.
+
+**Next:** the pointer walk (fresh account, verify, clinic, pointer, review screen, then delete both), then the oval bar and the drawn icon sheet at 24/32 plus header, as a separate design delivery.
