@@ -1713,3 +1713,18 @@ Seen on the live directory with both clinics (`/downloads/card-button.png`).
 Still owed on the stars: the «الختم الرقيق» capsule on the card and the panel's star row, the
 formal label replacing «حلو» (the panel's other formal label is «جيد جدًا»), and narrowing the
 panel's trigger to the patient's own booking after a real patient screen has drawn.
+
+## Boot hold: first diagnosis (read-only, for the speed pass)
+
+Measured on the live app signed out, 412x823, no throttling: the login screen appears at 4.35 s,
+which is the 4 s fallback timer in the bundle plus render. So the hold the profiler measured is the
+fallback, not slow code.
+
+Probe: importing the SDK in the page and registering my own `onAuthStateChanged` on a fresh auth
+instance never resolves either - no callback within 5 s, `currentUser` stays false. That is the same
+symptom the app's own listener shows, so the wait is the SDK's auth-state resolution in this page,
+not the app's wiring.
+
+What that means for the fix: do not try to make the SDK faster. The app should stop gating first
+paint on that callback - render the shell from the persisted session (or signed-out state) and
+reconcile when the callback arrives. Then the 4 s fallback can shrink or go.
