@@ -1621,3 +1621,38 @@ Exact bundle patch, for the record (a rebuild from source must carry the equival
 **Still owed:** a signed-in session end to end (item 2 below), and the same fallback in `src/context/AuthContext.tsx` so the rebuild carries it.
 
 **Next:** join.html signs the doctor in through the app's own auth after the clinic write, then `#/doctor`.
+
+## Boot verification, corrected (2026-12-31, evening)
+
+The earlier "closed" was wrong and the second screenshot proved it. Two gates, not one:
+the React `loading` flag (patched earlier) and the page's own `#aya-boot-static` shell, which
+hides only when the app calls `__clinicBoot.appReady()`. On `#/dashboard` the app drew its
+message behind the shell and never called `appReady`, so the shell stayed up.
+
+Fix (`85f2a1b`): `boot-door.js` also lifts `#aya-boot-static` when it sees a real drawn screen.
+Re-verified live, 390x844, clean profile, signed out, waits stated:
+
+- `/#/dashboard`, 13.5 s: «هذه الصفحة لأصحاب العيادات وفريقها فقط.» + «رجوع» (`/downloads/v3-dashboard.png`)
+- `/#/portals`, 13.2 s: app home, «تسجيل الدخول» in the header (`/downloads/v3-portals.png`)
+- `/#/doctor`, 13.2 s: same app home. Signed out, the app renders its patient home; the doctor
+  portal appears on that route once the app knows a doctor is expected. That is the app's routing,
+  older than this work, not the fallback.
+
+## Item 2: sign-in at the end of registration (`5003715`)
+
+`join.html` is REST-only: it created the account but left no session, so the doctor finished
+registration with no way in. It now signs in through the app's own SDK after the clinic write and
+goes to `/#/doctor`. Failure is swallowed: worst case he stays on «عيادتك في المراجعة» as before.
+
+Proven: a real signed-in session opens `/#/doctor` and the app answers with a gated screen -
+«هذه البوابة غير متاحة لحسابك … الصلاحية الحالية لحسابك هي بوابة المريض» + «تسجيل الخروج»
+(`/downloads/signed-in-doctor.png`).
+
+Not proven: the whole registration walk in one browser. The flow needs the verification mail
+clicked while the same tab holds the draft (`sessionStorage ayaJoinDraft`); a second browser loses
+it. Next run: run the browser that holds the page and the Gmail read together, or resume from the
+draft by seeding `ayaJoinDraft` before load. The page refuses to continue while the account is
+unverified («لم يُؤكَّد البريد بعد»), so the mail step cannot be skipped.
+
+Cleanup: accounts `+qa14` and `+qa15` deleted; `clinics` back to the three baseline documents
+`clinic-4rot386rvs`, `clinic-f84r64g0eq`, `clinic-yrt8l4qcuc` (read in the console).
