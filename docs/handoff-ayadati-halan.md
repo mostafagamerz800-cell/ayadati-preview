@@ -1704,3 +1704,12 @@ pending clinic: «عيادتك في المراجعة … تبقّى أن تكم�
 Console cleanup after each walk: delete the clinic doc with «Delete document» → «Start delete»
 (removes nested data), delete `users/<uid>`, delete the auth account. `clinics` must be back to
 `clinic-4rot386rvs`, `clinic-f84r64g0eq`, `clinic-yrt8l4qcuc`.
+
+Card: «الملف» is off (`8d6899b`, visitor-directory.js v16). Each card has one full-width gold
+«احجز مع الطبيب» button - 358 px wide in a 412 viewport, `#e5bc62`, 46 px tall - because the
+primary button already carries `flex:1` and is now the only child of `.directory-actions`.
+Seen on the live directory with both clinics (`/downloads/card-button.png`).
+
+Still owed on the stars: the «الختم الرقيق» capsule on the card and the panel's star row, the
+formal label replacing «حلو» (the panel's other formal label is «جيد جدًا»), and narrowing the
+panel's trigger to the patient's own booking after a real patient screen has drawn.
