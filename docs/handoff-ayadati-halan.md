@@ -1523,3 +1523,11 @@ the fade; the signed-in detector was flipping true repeatedly on the directory a
 - Lesson: the first rewrite dropped `<meta charset="utf-8">` and the whole page rendered as mojibake. The head must be rebuilt with the charset, viewport and title every time.
 - Screenshots: app `cloud-browser-20261231-142243.png`, mine `join-mine-390.png` (Tajawal injected for the screenshot only - the shipped page carries no font file, 13 KB total, 1.6 s at 9 KB/s).
 - Payment decision (pending build): no Cloud Function - Cloud Functions requires the Blaze plan (payment method on file), which breaks the no-paid-plan rule. The reference code belongs in the live Apps Script (already signs in and writes Firestore, three free triggers), and the InstaPay number belongs in a Firestore doc readable only by the clinic owner, masked in the UI with the copy button holding the real value.
+
+## 2026-12-31 16:28 - join.html is live on its own; the clinic write is refused by the rules
+
+- Live: `https://ayadatihalan.com/join.html` (200, 18 KB). Deploy carried that one file and nothing else: no entries repointed, no rules publish, no InstaPay change.
+- The walk against the live backend: the account is created, the verification mail arrives, the link verifies («تم إثبات ملكية بريدك الإلكتروني»). The clinic write then fails: `403 PERMISSION_DENIED - Missing or insufficient permissions.` A full field set (id, name, doctorName, phone `+201000000000`, specialtyId, address, governorate, center, status `pending`, ownerUid = uid, pricePiastres, slotMinutes, openFrom, openTo, createdAt, updatedAt) is refused the same way, so a clause inside `validClinic` (or the timestamp rule) is stricter than the page assumes. Not loosened, not guessed at.
+- Cleanup: the test account `mostafagamerz800+qa3@gmail.com` (uid `uk7v5sakpJdauQq3UkTFZpC0tMD2`) is deleted from Authentication. No clinic document exists from any attempt.
+- Page change made during the walk: the draft survives the verification round-trip in sessionStorage without the password; the verify panel asks for the password again.
+- Next: read `validClinic` in full from the console, satisfy it in `writeClinic`, rerun the walk, then step two (entries repointed + InstaPay out of the bundle with its rules publish).
