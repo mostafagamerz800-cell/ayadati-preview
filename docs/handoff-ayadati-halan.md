@@ -1604,3 +1604,20 @@ The bundle calls `authStateReady()` (Auth SDK: resolves from the first `onAuthSt
 Per main's instruction, the fallback is the door on the boot screen (option 2), which needs approved copy.
 
 Visitor-directory routing, for the record: `onDirectoryRoute()` in `assets/visitor-directory.js` accepts only `''`, `#`, `#/` and `#/directory`, so `#/doctor` correctly leaves the overlay out of the way and the app's own signed-out screen is expected to take over - which it never does.
+
+## 2026-12-31 18:52 — the boot blocker is closed (commit 009c84e)
+
+**Cause, measured.** The app's `onAuthStateChanged` never reports its first state in the deployed bundle. The presence helper (`bO()`, `site-presence`, anonymous) also stalls in `await Ji(n,is)`, but disabling that helper entirely does not change the outcome - so it is a second victim, not the cause. A standalone Firebase Auth test on the same project and browser fires `onAuthStateChanged(null)` in under 3 s, so project, key and browser are fine.
+
+**Fix, shipped.** A fallback in the auth provider: a 4 s timer clears the loading flag if `window.__ayAuthSeen` is unset, and the auth callback sets that flag as its first statement. A signed-in session is unaffected - the callback fires, the flag is set, the timer does nothing.
+
+Exact bundle patch, for the record (a rebuild from source must carry the equivalent):
+- In the provider effect, after `(0,uO.useEffect)(()=>{let e=!0;{`, insert `setTimeout(()=>{if(!window.__ayAuthSeen){try{o(!1)}catch(_){}}},4000);`
+- At the callback head, `Zi(ET,async a=>{r();` becomes `Zi(ET,async a=>{window.__ayAuthSeen=1;r();`
+- Source equivalent documented in `docs/boot-fallback.md`.
+
+**Verified live** (`app-33c57e374b.js?v=11`): `/#/doctor` and `/#/portals` render the app's real screen with «تسجيل الدخول»; `/#/dashboard` shows «هذه الصفحة لأصحاب العيادات وفريقها فقط. رجوع» instead of a hang; `/` still shows the visitor directory. Screenshots `live-doctor.png`, `live-portals.png`, `live-dashboard.png`.
+
+**Still owed:** a signed-in session end to end (item 2 below), and the same fallback in `src/context/AuthContext.tsx` so the rebuild carries it.
+
+**Next:** join.html signs the doctor in through the app's own auth after the clinic write, then `#/doctor`.
