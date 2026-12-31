@@ -1516,3 +1516,10 @@ the fade; the signed-in detector was flipping true repeatedly on the directory a
 - Local measurement at 390 wide, 9 KB/s, 300 ms latency, cold cache: ready in 1.6 s, 13 KB total.
 - NOT WALKED YET: the live account -> verification mail -> clinic write -> «عيادتك في المراجعة» path in a clean profile, then deleting the account and the clinic. That is the next run's first job, and it must include the cleanup in the same run.
 - Also on branch `guard-1` (`f04cbf6`): same-phone-same-day and an hourly burst limit on book.html, plus the cancellation/no-show note. Its words need the doctor's approval before it ships - it is a policy statement.
+
+## 2026-12-31 16:24 - join.html now matches the app's registration screen
+
+- Rebuilt `join.html` against the app's own screen at 390 (captured from `/#/join` in config-h): same app bar (two icons one side, centred logo, menu the other), centred title and lead, centred labels with helper lines, 50 px fields, 10 px radius, `#f8f6f0` fields on `#f5f7f2`, 340 px column, bottom tab strip, same field order and same select placeholders.
+- Lesson: the first rewrite dropped `<meta charset="utf-8">` and the whole page rendered as mojibake. The head must be rebuilt with the charset, viewport and title every time.
+- Screenshots: app `cloud-browser-20261231-142243.png`, mine `join-mine-390.png` (Tajawal injected for the screenshot only - the shipped page carries no font file, 13 KB total, 1.6 s at 9 KB/s).
+- Payment decision (pending build): no Cloud Function - Cloud Functions requires the Blaze plan (payment method on file), which breaks the no-paid-plan rule. The reference code belongs in the live Apps Script (already signs in and writes Firestore, three free triggers), and the InstaPay number belongs in a Firestore doc readable only by the clinic owner, masked in the UI with the copy button holding the real value.
