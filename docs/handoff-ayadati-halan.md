@@ -1775,3 +1775,19 @@ install bar. index.html now keeps `#pf-notif` above the install bar: bottom = ba
 reset when the bar is dismissed (a 700 ms interval plus a resize listener; neither component
 changed). Verified on the live app home: install bar 714-811, notification 604-714, 12 px gap
 (`/downloads/banners-now.png`).
+
+## Fonts out of the blocking CSS (2027-01-01 05:29)
+
+The six Tajawal faces were base64 inside app-843141bbe0.css. They are now files under
+/assets/fonts (tajawal-<weight>-<arabic|latin>.woff2, 57 KB total) and the CSS points at them by
+URL; the Arabic 400 face is preloaded in index.html. New stylesheet name: app-390f2f921e.css.
+
+Measured at 1.6 Mbps / 150 ms / 4x CPU, 412x823: CSS 342 KB -> 266 KB raw (109 KB -> 51 KB
+gzipped), LCP 1540 ms -> 1124 ms, full load 1802 ms -> 1510 ms, screenshot md5 identical to the
+pre-change baseline.
+
+Trap worth remembering: replacing `url(data:…,base64)` with `url(file) format('woff2')` leaves the
+original `format("woff2")` in place and produces `format('woff2')format("woff2")`, which silently
+invalidates every face - the site renders in the fallback font with no console error. Check
+`document.fonts.size` (6), the faces' status (loaded), and that the woff2 requests return 200; a
+screenshot with the woff2 blocked must DIFFER from one without, or the fonts are not in use.
