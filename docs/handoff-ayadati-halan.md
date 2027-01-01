@@ -1814,3 +1814,19 @@ With a saved session the app's own auth callback DOES fire: `__ayAuthSeen` at 68
 signed-in screen at 683 ms on the same page that takes 4 s without a session. So the 4 s fallback
 only ever applied to signed-out visitors (now 250 ms), and the "signed-in boot hydrate" item is
 unnecessary. Measured with a throwaway account, deleted afterwards; no users document was created.
+
+## Authentication: 286 accounts, almost all anonymous (2027-01-01 05:35)
+
+Console -> Authentication -> Users: 286 accounts. First page of 50: 47 anonymous, 3 real
+(`mostafagamerz800+qa31@gmail.com`, `cqqecs@mail.instinct.com`, `cqqecs+pt31@mail.instinct.com`;
+the last one's uid is the suffix of `clinic-yrt8l4qcuc`). Anonymous accounts are dated Dec 31 (42 on
+page one) and Jan 1 (6), which points at the app signing a visitor in anonymously on every visit and
+leaving the account behind. Nothing deleted - this needs the owner's decision, and it will keep
+growing with traffic.
+
+Still owed: the users documents (19) matched to email, provider and last sign-in - needs paging
+through all 286 auth rows.
+
+Next run, first: the doctor chain end to end - register, verify, admin-approve the clinic, see it in
+the directory, book as a patient, confirm it lands in that doctor's queue and dashboard, then delete
+clinic, booking, membership, pointer, users doc and account, and check `clinics` is back to three.
