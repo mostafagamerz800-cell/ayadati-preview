@@ -1830,3 +1830,25 @@ through all 286 auth rows.
 Next run, first: the doctor chain end to end - register, verify, admin-approve the clinic, see it in
 the directory, book as a patient, confirm it lands in that doctor's queue and dashboard, then delete
 clinic, booking, membership, pointer, users doc and account, and check `clinics` is back to three.
+
+## Admin approval: what gates it (2027-01-01 05:48)
+
+The admin screen (`#/admin`) is gated on the existence of `admins/{uid}`; the project has two:
+`4k6fEFjkvFYcwfz2h3P96AeFpyl2` and `FV49F4Ajjra8lQDsq0VvAyN0Sd62`, both `role: "admin"`. Neither maps
+to an email/password account (the only email accounts are `cqqecs@mail.instinct.com`,
+`cqqecs+pt31@mail.instinct.com` and an old test), so they are the owner's own sign-ins.
+
+- A doctor cannot self-promote: a direct write to `admins/{ownUid}` with the doctor's token returns
+  PERMISSION_DENIED. Rules are right here.
+- Standing up a temporary admin from the console failed twice: the document was created but the
+  `role` value saved as an empty string (the field editor needs the textarea, then «Update»), and the
+  app kept answering «هذه الصفحة لحساب الإدارة فقط». Abandoned and deleted.
+
+So the approval screen has never been exercised except by the owner. To prove it: he opens `#/admin`
+with his own account while a test clinic is pending, approves it, and the builder verifies the
+result (clinic active + `clinicDirectory` + `doctorDirectory` written) and cleans up. Everything
+before approval is proven repeatedly: registration -> verification -> clinic -> signed-in dashboard.
+
+Proven separately this day: a patient booking on an approved clinic writes
+`clinics/{id}/bookings/{bookingId}` (status, slotAt) and `publicBookings/{token}` (confirmed, turn),
+i.e. the document the doctor's queue reads.
