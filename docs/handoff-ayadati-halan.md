@@ -1995,3 +1995,22 @@ print path means touching the doctor's flow, so neither was changed without bein
 Read in the Firebase console data browser (the console sees every document, whatever the rules say):
 `users/OmcAilJpH5WsbQfPSPNAiQvg2uv2` -> "This document does not exist, it will not appear in queries
 or snapshots." So deleting the auth account left nothing behind; nothing to clean up.
+
+## No email handle in the clinic chat or on a printed prescription (2027-01-01 09:56)
+
+Both remaining fallbacks guarded in `assets/app-217e078af3.js`, same rule as the dashboard: a name
+that contains `@`, `+` or a digit is not a name.
+
+1. Chat: the patient's conversation name fell back to `ET.currentUser.displayName` when the booking
+   had no name. That fallback is gone; it now goes from the booking name straight to «مريض».
+2. Print: `pfPatientPrint` (the patient's own «طباعة» on a prescription) took the name from
+   `u.displayName`. It now takes `r.name` if present, and otherwise «مريض» - never a handle.
+
+`?v=14`, `SHELL_CACHE` `aya-shell-2027-01-01-1000`, commit `3157f85` on `main`.
+
+Not yet seen working: the print preview. The patient's print button only exists on a prescription the
+patient already has, so producing the before/after needs a doctor session that writes a visit. The
+only doctor accounts on the project belong to the doctor and the QA clinic owner, and I have no
+credentials for either (all my throwaway `+qaN` accounts were deleted; `cqqecs@mail.instinct.com`
+does not accept the QA password). Either the doctor prints one prescription himself, or a throwaway
+doctor + clinic has to be created and cleaned up afterwards - the parent was asked which.
