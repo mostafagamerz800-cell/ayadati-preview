@@ -2389,3 +2389,18 @@ The risk to remember: any future page generation from the app's table will silen
 The doctor sign-in is two steps. On `#/portal`, «تسجيل الدخول» opens a portal chooser («دخول بوابة المريض» / «دخول بوابة الاستقبال» / «دخول بوابة الدكتور»), and the page holds zero inputs and zero forms until one is pressed. The real form then appears at `#/doctor` with `#auth-email` and `#auth-password`; a real keyboard Enter on the password field gets past the login screen. Earlier attempts typed into nothing, which is why the only request was `/version.json`.
 
 Also: the install prompt overlays the page and blocks synthetic Puppeteer clicks — dispatch clicks in-page. Dashboard measurements still pending.
+
+### Dashboard proof (live, real browser) — and what the headless harness cannot do
+
+Signing in through the cloud browser (real Chrome) works first time with the QA doctor; the headless puppeteer path still submits, sends no request and stays on the boot splash, even with the clinic approved. Use the cloud browser for any dashboard verification from now on.
+
+Live captures: 412 and 1440, `/downloads/cloud-browser-20270101-150033.png` and `-150041.png`.
+
+- 1440: metrics three in a row (حجوزات اليوم، في الانتظار، تم الكشف), غياب wraps below. No clipping.
+- 412: the metrics row is still wider than the phone — cards cut at both edges. The 3-column grid fixed the clipped third card, not the width.
+- The «عيادة» pill still floats top-right, half off the screen edge, at both widths.
+- Icon glyphs render dark turquoise on a pale disc (visually; hex not read on the live page).
+- Add patient: dialog opens, fields fill, «إضافة للطابور» does nothing (clicked twice), nothing written — bookings/files/patients all 0 after. At 412 the dialog is also misaligned and the page is cut at the left edge.
+- A pending clinic is NOT a splash hang: the real browser shows the amber «عيادتك في المراجعة» banner with the missing items. That theory is retired.
+
+Cleanup: QA clinic reverted to `pending` (read back with the doctor's token), bookings/files/patients 0, browser lease released.
