@@ -1916,3 +1916,14 @@ with the full link and «الرابط صحيح» / «تعديل الرابط»; 
 the sitemap until he answers; confirming or editing locks the slug, drops `noindex` and adds it to
 the sitemap; after seven days an unanswered page goes indexable as-is. The proposed default comes
 from a curated name table, with the mechanical transliteration only as the fallback.
+
+## Doctor pages held out of Google (2027-01-01 06:05)
+
+`INDEX_DOCTORS=False` in tools/gen-doctor-pages.py: the pages carry `<meta name="robots"
+content="noindex,follow">` and are absent from the sitemap (which now lists only /, /doctors/ and
+/book.html). Verified live. Flip the flag to True only after the owner has seen a page and approved
+the design - that drops the noindex and puts the pages back in the sitemap.
+
+Agreed with main: when the seven days run out the slug that gets indexed is the curated proposal,
+never the mechanical fallback. The confirmation card itself is dashboard work and belongs with the
+rebuild.
