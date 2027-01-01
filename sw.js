@@ -6,7 +6,7 @@
    Firestore, Google APIs, the invite endpoint or any other API is ever cached or served
    from a cache: a doctor must never see yesterday's queue because of us. */
 
-const SHELL_CACHE = 'aya-shell-2026-12-31-1550';
+const SHELL_CACHE = 'aya-shell-2027-01-01-1438';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

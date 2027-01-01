@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>وحدة تحكم الشاشة | عيادتي حالًا</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap;
+    src: url("/assets/ibm-plex-sans-arabic-400.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 700; font-display: swap;
+    src: url("/assets/ibm-plex-sans-arabic-700.woff2") format("woff2"); }
+</style>
+<style>
+  :root {
+    --green: #103931;
+    --green-2: #17493f;
+    --gold: #e9c46a;
+    --paper: #f5f7f2;
+    --ink: #173b36;
+    --dim: #5d7268;
+    --line: #dbe3dc;
+    --card: #ffffff;
+    --danger: #b4443c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .brand b { font-size: 1.05rem; }
+  .brand small { color: var(--dim); display: block; font-size: .78rem; margin-top: 2px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 18px; margin-bottom: 14px;
+  }
+  h1 { font-size: 1.15rem; margin: 0 0 4px; }
+  p.lead { color: var(--dim); font-size: .9rem; line-height: 1.8; margin: 0 0 16px; }
+  label { display: block; font-size: .8rem; font-weight: 700; color: var(--dim); margin: 0 0 6px; }
+  input[type=email], input[type=password], input[type=text] {
+    width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+    font: inherit; background: #fff; color: var(--ink);
+  }
+  .field { margin-bottom: 12px; }
+  button {
+    font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: 14px 16px;
+    font-weight: 700; width: 100%;
+  }
+  .primary { background: var(--green); color: #fff; }
+  .primary:disabled { opacity: .55; cursor: default; }
+  .ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .google { background: #fff; color: var(--ink); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .or { text-align: center; color: var(--dim); font-size: .8rem; margin: 14px 0; }
+  .turn {
+    text-align: center; padding: 10px 0 4px;
+  }
+  .turn .label { color: var(--dim); font-size: .9rem; }
+  .turn .num {
+    font-size: 5.2rem; line-height: 1; font-weight: 700; color: var(--green);
+    font-variant-numeric: tabular-nums; margin: 6px 0 2px;
+  }
+  .turn .next { color: var(--dim); font-size: .85rem; }
+  .big { font-size: 1.25rem; padding: 20px 16px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .linkbox { display: flex; gap: 8px; margin-bottom: 10px; }
+  .linkbox input { direction: ltr; text-align: left; font-size: .82rem; }
+  .hint { color: var(--dim); font-size: .8rem; line-height: 1.7; margin: 10px 0 0; }
+  .msg { border-radius: 12px; padding: 12px 14px; font-size: .88rem; line-height: 1.7; margin-bottom: 12px; }
+  .msg.err { background: #fdeceb; color: var(--danger); }
+  .msg.ok { background: #eaf5ee; color: #1f6b46; }
+  .msg.warn { background: #fff6e0; color: #8a6314; }
+  .hidden { display: none !important; }
+  .foot { color: var(--dim); font-size: .78rem; text-align: center; margin-top: 18px; line-height: 1.8; }
+  .who { font-size: .78rem; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div><b>عيادتي حالًا</b><small>وحدة تحكم شاشة العيادة</small></div>
+    <button id="signOut" class="ghost hidden" style="width:auto;padding:8px 12px;font-size:.8rem">خروج</button>
+  </div>
+
+  <!-- sign in -->
+  <div id="authCard" class="card">
+    <h1>ادخل بحساب العيادة</h1>
+    <p class="lead">هذه الصفحة للطبيب وحده. سجّل الدخول بنفس حساب العيادة الذي تستخدمه في التطبيق.</p>
+    <div id="authMsg" class="msg err hidden"></div>
+    <button id="googleBtn" class="google">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2.5 24 .5 14.6.5 6.5 5.9 2.6 13.8l7.8 6C12.3 13.9 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.7 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.5z"/><path fill="#FBBC05" d="M10.4 28.2a14.5 14.5 0 0 1 0-8.4l-7.8-6a24 24 0 0 0 0 20.4l7.8-6z"/><path fill="#34A853" d="M24 47.5c6.2 0 11.4-2 15.2-5.5l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.4 0-11.7-4.4-13.6-10.3l-7.8 6C6.5 42.1 14.6 47.5 24 47.5z"/></svg>
+      المتابعة باستخدام Google
+    </button>
+    <div class="or">أو بالبريد الإلكتروني</div>
+    <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com"></div>
+    <div class="field"><label for="pass">كلمة المرور</label><input id="pass" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+    <button id="emailBtn" class="primary">تسجيل الدخول</button>
+  </div>
+
+  <!-- controller -->
+  <div id="panel" class="hidden">
+    <div id="panelMsg" class="msg hidden"></div>
+
+    <div class="card">
+      <div class="turn">
+        <div class="label">الدور الحالي على الشاشة</div>
+        <div id="currentNum" class="num">—</div>
+        <div id="nextLine" class="next">التالي: ١</div>
+      </div>
+      <button id="nextBtn" class="primary big" style="margin-top:14px">التالي</button>
+      <p class="hint">كل ضغطة تنادي الرقم التالي على الشاشة في غرفة الانتظار. الشاشة تعرض الرقم وحده، بلا أي بيانات عن المريض.</p>
+    </div>
+
+    <div class="card">
+      <label for="screenUrl">رابط الشاشة</label>
+      <div class="linkbox">
+        <input id="screenUrl" type="text" readonly>
+        <button id="copyBtn" class="ghost" style="flex:0 0 auto;width:auto;padding:12px 14px">نسخ</button>
+      </div>
+      <div class="row">
+        <a id="openScreen" class="ghost" href="#" target="_blank" rel="noopener"
+           style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;padding:14px 16px;font-weight:700">افتح الشاشة</a>
+        <button id="regenBtn" class="ghost">رابط جديد</button>
+      </div>
+      <p class="hint">افتح هذا الرابط على تلفزيون العيادة مرة واحدة. الرابط نفسه هو المفتاح: من يملكه يرى الرقم فقط. لو تسرّب، اضغط «رابط جديد» فيتوقف القديم.</p>
+    </div>
+
+    <div class="foot" id="who"></div>
+  </div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup,
+  signInWithRedirect, getRedirectResult,
+  signInWithEmailAndPassword, setPersistence, browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+var cfg = {
+  apiKey: "AIzaSyD8ugMGKT2g-Z2tOBvIKHim7R-FwLaU0Xo",
+  authDomain: "login.ayadatihalan.com",
+  projectId: "ayadati-halan-site",
+  storageBucket: "ayadati-halan-site.firebasestorage.app",
+  messagingSenderId: "198592345670",
+  appId: "1:198592345670:web:bfb5edfb1e3ed00a683c47"
+};
+var app = initializeApp(cfg);
+var auth = getAuth(app);
+var db = getFirestore(app);
+setPersistence(auth, browserLocalPersistence).catch(function () {});
+
+var el = function (id) { return document.getElementById(id); };
+var state = { uid: null, clinicId: "", clinicName: "", token: "", current: 0, busy: false };
+
+function say(id, text, kind) {
+  var box = el(id);
+  if (!text) { box.className = "msg hidden"; box.textContent = ""; return; }
+  box.className = "msg " + (kind || "err");
+  box.textContent = text;
+}
+
+// 32 characters, no look-alikes (0/O, 1/I/L). The token is the whole security of a public read.
+function newToken() {
+  var alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  var bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  var out = "";
+  for (var i = 0; i < bytes.length; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
+
+function tokenKey() { return "aya.screen." + state.clinicId; }
+
+function screenUrl(token) {
+  return location.origin + "/screen.html?t=" + encodeURIComponent(token);
+}
+
+function render() {
+  el("currentNum").textContent = state.current > 0 ? String(state.current) : "—";
+  el("nextLine").textContent = "التالي: " + (state.current + 1);
+  var url = state.token ? screenUrl(state.token) : "";
+  el("screenUrl").value = url;
+  el("openScreen").href = url || "#";
+}
+
+async function loadClinic(uid) {
+  var userDoc = await getDoc(doc(db, "users", uid));
+  if (!userDoc.exists()) return "";
+  return (userDoc.data().clinicId || "").toString();
+}
+
+async function loadScreen() {
+  if (!state.token) { state.current = 0; render(); return; }
+  try {
+    var snap = await getDoc(doc(db, "screens", state.token));
+    state.current = snap.exists() ? Number(snap.data().current || 0) : 0;
+    say("panelMsg", "", "");
+  } catch (e) {
+    say("panelMsg", "تعذّر قراءة الشاشة الآن. الحفظ قد يكون موقوفًا من إعدادات المشروع.", "warn");
+  }
+  render();
+}
+
+async function writeScreen(nextCurrent) {
+  var body = {
+    clinicId: state.clinicId,
+    clinicName: state.clinicName || "",
+    current: nextCurrent,
+    note: "",
+    updatedAt: Date.now()
+  };
+  await setDoc(doc(db, "screens", state.token), body, { merge: true });
+}
+
+async function startSession(user) {
+  state.uid = user.uid;
+  el("who").textContent = (user.email || "") + " — هذه الصفحة لا تعرض أي بيانات عن المرضى.";
+  el("authCard").classList.add("hidden");
+  el("panel").classList.remove("hidden");
+  el("signOut").classList.remove("hidden");
+
+  state.clinicId = await loadClinic(user.uid);
+  if (!state.clinicId) {
+    say("panelMsg", "هذا الحساب غير مرتبط بعيادة. ادخل بحساب العيادة نفسه الذي تستخدمه في التطبيق.", "err");
+    el("nextBtn").disabled = true;
+    return;
+  }
+  try {
+    var c = await getDoc(doc(db, "clinics", state.clinicId));
+    state.clinicName = c.exists() ? (c.data().name || c.data().doctorName || "") : "";
+  } catch (e) { state.clinicName = ""; }
+
+  var stored = "";
+  try { stored = localStorage.getItem(tokenKey()) || ""; } catch (e) {}
+  state.token = stored || newToken();
+  if (!stored) { try { localStorage.setItem(tokenKey(), state.token); } catch (e) {} }
+  render();
+  await loadScreen();
+}
+
+onAuthStateChanged(auth, function (user) {
+  if (user) { startSession(user); }
+  else {
+    el("authCard").classList.remove("hidden");
+    el("panel").classList.add("hidden");
+    el("signOut").classList.add("hidden");
+  }
+});
+
+function authError(e) {
+  var code = (e && e.code) || "";
+  var map = {
+    "auth/popup-blocked": "المتصفح منع نافذة الدخول. جرّب مرة أخرى، أو استخدم البريد وكلمة المرور.",
+    "auth/unauthorized-domain": "نطاق هذه الصفحة غير مسجّل في إعدادات الدخول.",
+    "auth/operation-not-supported-in-this-environment": "هذا المتصفح لا يسمح بالدخول من نافذة منبثقة.",
+    "auth/cancelled-popup-request": "تم إغلاق نافذة الدخول قبل إتمامها."
+  };
+  var text = map[code] || ("تعذّر الدخول بجوجل" + (code ? " (" + code + ")" : "") + (e && e.message ? ": " + e.message : ""));
+  say("authMsg", text, "err");
+}
+
+el("googleBtn").addEventListener("click", async function () {
+  say("authMsg", "", "");
+  var provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    var code = (e && e.code) || "";
+    // A phone blocks the popup more often than not. Fall through to a full-page redirect,
+    // which is the same path the app itself survives on mobile.
+    if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request" || code === "auth/operation-not-supported-in-this-environment") {
+      try {
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (e2) { authError(e2); return; }
+    }
+    authError(e);
+  }
+});
+
+getRedirectResult(auth).catch(function (e) { authError(e); });
+
+el("emailBtn").addEventListener("click", async function () {
+  say("authMsg", "", "");
+  var email = el("email").value.trim();
+  var pass = el("pass").value;
+  if (!email || !pass) { say("authMsg", "اكتب البريد وكلمة المرور.", "err"); return; }
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch (e) {
+    say("authMsg", "تعذّر الدخول: " + (e && e.message ? e.message : e), "err");
+  }
+});
+
+el("signOut").addEventListener("click", function () { signOut(auth); });
+
+el("nextBtn").addEventListener("click", async function () {
+  if (state.busy) return;
+  state.busy = true;
+  el("nextBtn").disabled = true;
+  var target = state.current + 1;
+  try {
+    await writeScreen(target);
+    state.current = target;
+    say("panelMsg", "تم النداء على الدور " + target + ".", "ok");
+  } catch (e) {
+    say("panelMsg", "لم تُحفظ الشاشة: " + (e && e.message ? e.message : e), "err");
+  }
+  render();
+  state.busy = false;
+  el("nextBtn").disabled = false;
+});
+
+el("copyBtn").addEventListener("click", async function () {
+  var input = el("screenUrl");
+  try {
+    await navigator.clipboard.writeText(input.value);
+    say("panelMsg", "تم نسخ رابط الشاشة.", "ok");
+  } catch (e) {
+    input.select();
+    say("panelMsg", "انسخ الرابط يدويًا من الخانة.", "warn");
+  }
+});
+
+el("regenBtn").addEventListener("click", async function () {
+  if (!state.token) return;
+  var fresh = newToken();
+  try {
+    await setDoc(doc(db, "screens", fresh), {
+      clinicId: state.clinicId, clinicName: state.clinicName || "", current: state.current, note: "", updatedAt: Date.now()
+    }, { merge: true });
+    state.token = fresh;
+    try { localStorage.setItem(tokenKey(), fresh); } catch (e) {}
+    render();
+    say("panelMsg", "رابط جديد جاهز. الرابط القديم لم يعد يعرض شيئًا.", "ok");
+  } catch (e) {
+    say("panelMsg", "تعذّر توليد رابط جديد: " + (e && e.message ? e.message : e), "err");
+  }
+});
+</script>
+</body>
+</html>

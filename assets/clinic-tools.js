@@ -8,7 +8,7 @@
    screen, for a visitor, or for a patient it is not there at all.
    Loaded after the app; deleting this file and its tag puts the app back exactly as it was. */
 (function () {
-  var CONTROLLER = '/preview/controller.html';
+  var CONTROLLER = '/controller.html';
   var PROJECT = 'ayadati-halan-site';
   var ROUTES = ['#/doctor', '#/dashboard', '#/reception'];
   var BTN_ID = 'clinic-screen-tools';
