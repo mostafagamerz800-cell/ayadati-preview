@@ -2236,3 +2236,17 @@ sign-in is no longer on the path.
 
 Still owed: the scheduled rate after an hour. A one-shot wake at 12:45 reads the Triggers page and
 compares against pushReminders 37.61% / pushMessages 11.74% (before the fix).
+
+## Reminder rate: one hour later (2027-01-01 12:46)
+
+Rates read again from the Triggers page: pushReminders 37.61% -> 37.28%, pushMessages 11.74% -> 11.63%,
+checkBookings 0.43% unchanged. That figure is a rolling seven-day rate, so an hour cannot move it much;
+a third of a point is what one hour of clean runs looks like in it.
+
+The evidence that counts is the executions list: twelve pushReminders runs since the fix (six by hand,
+six from the scheduler between 11:41 and 12:39), every one «مكتملة», and no failed row anywhere in the
+list. The parent agreed not to revert on the rolling number.
+
+Standing plan: a one-shot wake at 09:00 on 2 Jan re-reads the rate and reverts the refresh-token change
+without asking if pushReminders has not fallen below 37%. The ten-minute failure watcher stays until a
+real failure message is seen or a full day passes with none.
