@@ -2270,3 +2270,16 @@ real failure message is seen or a full day passes with none.
   - His own clinic is the contradiction to resolve with him: `address` = «اسوان» but `governorate` = EG19 (الإسماعيلية) and `center` = EG1903 (قسم ثالث الاسماعيلية). Under the new rule his card would print Ismailia while it prints Aswan today.
   - Post-booking reveal needs a source a guest patient can read: `clinics/{id}` needs a signed-in user, and the guest booking path has no account. Plan is to write the full address + mapsUrl onto the booking document at booking time and read them from there on the confirmation, so the public rows never carry them.
 - Next dedicated piece, owed to the user by 19:00: the end-to-end code audit he asked for on Dec 31 — one ranked list of what is broken, what it breaks for a real doctor or patient, and how each was reproduced. No fixes during the audit.
+
+### Public-address change — locked plan (implement next run, first thing)
+
+Sites, all located in the deployed bundle `assets/app-217e078af3.js` (live as ?v=20) and the repo:
+1. `pD` (clinic settings save → publish): its `clinicDirectory/{id}` and `doctorDirectory/{id}__{doctorId}` writes carry `address:l` (full address) and `mapsUrl:r`. Both rows are world-readable. Replace the address with the public label and drop `mapsUrl` from both.
+2. Directory card render: reads `address` off the row (`x.address`). Point it at the public label field.
+3. Booking write: add `address` (the doctor's full address) and `mapsUrl` to the booking document at booking time, read from the clinic document which the booking page already loads.
+4. Confirmation screen: print the full address and the map link from the booking document, so a guest patient (no account) sees them without reading `clinics/{id}`.
+5. `tools/gen-doctor-pages.py`: `addr=d.get('address')` feeds the title, the description, the `PostalAddress.streetAddress` and the visible «العنوان» block, and `maps` feeds `hasMap` and a visible link. Replace all of them with the public label; no map link on the page at all.
+
+Public label = governorate name + center name, resolved from either shape: codes (`EG19`, `EG1903`) via `tools/gov-centers.json` (extracted from the app's own table: 27 governorates, 365 centers, committed in this entry), or plain names written by the current join form. If neither field is set, fall back to the first segment of the address before «،» and nothing more.
+
+Watch-outs: the code→name table has Arabic-Indic digits in some center names («قسم ١٥ مايو») — run them through the same latinisation the app uses. His own clinic will print «الإسماعيلية — قسم ثالث الاسماعيلية» until he answers Aswan or Ismailia; the parent has authorised that, and the fix afterwards is one field in his profile.
