@@ -2149,3 +2149,20 @@ booking on the QA clinic.
 
 Still open: clinic-b56xrj0zq2 (throwaway doctor, «عيادة د. هدى اختبار») is pending for his approval; a
 five-minute wake watches for the status change.
+
+## Doctor page: no rating line at all (2027-01-01 10:57)
+
+`gen-doctor-pages.py` no longer prints «لا يوجد تقييم بعد · يفتح التقييم بعد الزيارة»; the rating slot is
+empty until there is a rating, then it carries the capsule. Regenerated, both pages now contain zero
+occurrences of that line (commit `d166266`).
+
+## The capsule with a real rating: still unseen (2027-01-01 10:58)
+
+Two attempts at making a throwaway booking on the QA clinic through `book.html` in a headless browser
+did not write anything: the console shows `clinics/clinic-yrt8l4qcuc/bookings` empty after both, so
+nothing was left behind and nothing needed deleting. The booking create rule wants a slot lock, a
+contact card and an alert item in the same batch, so a hand-made REST booking is not a shortcut.
+
+What it needs: a real run of the book flow with a session that can write (the headless run ended on the
+confirm screen without a write), or a rating from the owner's own account on a finished visit. Until
+then the capsule is corrected in code and unproven on screen.
