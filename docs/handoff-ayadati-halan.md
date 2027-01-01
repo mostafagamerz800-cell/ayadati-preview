@@ -1748,3 +1748,21 @@ callback still never arrives. The fix is to stop gating first paint on it - read
 session synchronously from `localStorage['firebase:authUser:<key>:[DEFAULT]']`, render the right
 shell immediately, and reconcile when (if) the callback arrives. Measure with the same
 `__ayAuthSeen` / login-time pair afterwards.
+
+## Boot fix and the directory bundle (2027-01-01 04:20)
+
+Boot: the app no longer waits for the auth callback when the browser has no saved session. It
+clears the loading state 250 ms after mount; a browser WITH a session keeps the old path, so no
+login screen is drawn over a signed-in doctor. Measured: login 4.52 s -> 0.68 s unthrottled,
+7.9 s -> 4.55 s at 1.6 Mbps / 150 ms / 4x CPU. The remainder is the 1.4 MB bundle itself.
+
+Directory: the app bundle is no longer a render-blocking script tag on the directory routes. It is
+injected on idle after `load` (or immediately on any other route, or on the first hashchange).
+Measured at the profiler's throttle, same 412x823: load 3.85 s -> 2.02 s, first-page bytes
+680 KB -> 223 KB, screenshot md5 identical before and after (`7fe6e340…`). Blocking the bundle
+outright gives the floor: load 0.91 s, LCP 0.54 s - so the remaining 1.65 s LCP is the
+render-blocking stylesheet with the base64 Tajawal faces inside it, which is the next item.
+
+Still open on speed: the signed-in boot still pays the 4 s when the auth callback stalls (hydrate
+from `localStorage['firebase:authUser:…']` instead of waiting); route-level splitting inside the
+bundle; fonts out of the CSS; the two stacked banners over the login card; cache headers.
