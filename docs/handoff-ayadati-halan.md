@@ -2217,3 +2217,22 @@ A ten-minute watcher is running to catch one.
 Fix to apply once the error text confirms it (not applied): keep the refresh token in Script Properties
 and refresh it (`securetoken.googleapis.com/v1/token`) instead of signing in with the password on every
 run, and drop the second sign-in from the failure handler.
+
+## Reminder sender: the fix is in and runs clean by hand (2027-01-01 11:43)
+
+Changed in the live Apps Script (`1zitU4qLrAYXl2jyvquIKVcheFPZ8Pr5d-gYLyHQ-M3KVktUdnhmw3gNS`), saved:
+- `pushToken_()` now keeps a refresh token in Script Properties (`PUSH_REFRESH`) and refreshes it at
+  `securetoken.googleapis.com/v1/token` instead of signing in with the email and password on every run.
+  It falls back to a password sign-in only when there is no refresh token or the refresh is refused, and
+  stores the new refresh token on both paths.
+- `pushReminders()`'s catch no longer signs in unconditionally to write the status row; it tries the
+  (now cheap) token call and writes the row only if a token comes back, so a sign-in failure is not
+  retried inside its own handler.
+
+Proof by hand, six runs of `pushReminders` from the editor between 11:41:06 and 11:42:26: every one
+«مكتملة», 2.8-4.7 s each, and the executions list shows zero failed rows. The last run's log carries
+`pushToken_: signed in with the stored refresh token`, which is the line that proves the password
+sign-in is no longer on the path.
+
+Still owed: the scheduled rate after an hour. A one-shot wake at 12:45 reads the Triggers page and
+compares against pushReminders 37.61% / pushMessages 11.74% (before the fix).
