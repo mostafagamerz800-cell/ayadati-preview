@@ -2357,3 +2357,14 @@ Known facts to build it with:
 - `.portal-metrics{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:10px}` and `.portal-metrics>.portal-metric{flex:0 0 46%!important;min-width:46%!important}` are the whole cause of the clipped third card; the fix is `flex:1 1 0;min-width:0` on the cards, keeping the 10px gap and no wrap.
 - `.portal-logout` is NOT in that stylesheet (grep returns only .portal-metric/.portal-metrics), so the floating pills are styled elsewhere — find them in the bundle (`app-217e078af3.js`) by class name before building the stub, or the stub will not reproduce them.
 - Queue row classes are not known yet either; the fastest way to get both is one signed-in DOM dump whenever a session exists, and until then the stub covers the metrics row only.
+
+## 16:40 — the stub harness exists, and four dashboard fixes are deployed on its evidence
+
+- Harness: `/workspace/shot/stub/` — `app.css` (the live stylesheet, downloaded), `stub-before.html` and `stub-after.html` built with the real class names (`.portal-metrics`/`.portal-metric`, `.icon-tile`, `.doctor-queue`, `.mvp-queue-row`, `.queue-turn`, `.portal-booking-list article`, `.portal-row-actions`), served on a local port and screenshotted at 412 and 1440. Runner: `stubpair.mjs` / `stubshot.mjs`. Every screenshot from it must be labelled a stub, never the live app.
+- What the harness found: the metrics row is a GRID, not a flex row — `.portal-metrics` gets `display:grid` from a later rule, and the template gives two columns, so the third card lands on a second row (measured tops 82, 82, 242 at 412). The fix is `display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px` (measured after: tops 82, 82, 82; widths 120 each).
+- Deployed to index.html (all live, page boots with zero console errors):
+  - `121d484` metrics three-column grid at every width + icon glyphs `#0b8073` with the pale mint tiles untouched (measured: glyph rgb(20,60,51) → rgb(11,128,115), tile bg unchanged rgb(235,247,243)).
+  - `855a913` no pill floats over the queue: the portal's floating logout button is removed from the bundle entirely (logout remains in the menu), and `clinic-tools.js` now inserts «شاشة العيادة» at the top of `main.portal-workspace` in the flow instead of `position:fixed`.
+  - `21bea05` the turn number and the row's action buttons are pills (`border-radius:999px` on `.queue-turn`, `.portal-row-actions button`, `.mvp-queue-row button`).
+- OWED: visual proof of all of the above on the LIVE dashboard at 412 and 1440. The stub proves the CSS; the live screens still need a session. Do not call them closed until looked at.
+- Session hunt closed for now: JS click, real mouse click, fresh profile, and IndexedDB seeding all failed to reach the auth endpoint (only `/version.json` is ever requested during submit). Egress and credentials are fine when tested directly, so it is the harness, not the product.
