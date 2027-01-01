@@ -2014,3 +2014,49 @@ only doctor accounts on the project belong to the doctor and the QA clinic owner
 credentials for either (all my throwaway `+qaN` accounts were deleted; `cqqecs@mail.instinct.com`
 does not accept the QA password). Either the doctor prints one prescription himself, or a throwaway
 doctor + clinic has to be created and cleaned up afterwards - the parent was asked which.
+
+## Print preview test - rows written down before the data existed (2027-01-01 09:58)
+
+The print preview turned out not to need a clinic at all: the patient's «روشتاتي» list reads
+`users/{uid}/prescriptions`, and the doctor's visit save writes that row without a `name` field. So
+the whole test needs one throwaway patient account and one prescription row, and no clinic, no
+booking, no directory entry, no approval step. Smaller footprint than planned, same proof.
+
+Rows this test will create, written here before creating them:
+1. Auth account `mostafagamerz800+qa28@gmail.com` (password on file in the QA pattern), display name
+   set to a handle to reproduce the pre-fix state.
+2. `users/<qa28 uid>` if the app creates it on sign-in.
+3. `users/<qa28 uid>/prescriptions/qa-print-1` - the shape the doctor's save writes: id, at, rx,
+   diagnosis, clinicId, clinicName, doctorName, no name.
+
+Cleanup: delete 3, 2, then 1 (REST deletes), then read `users/<uid>` and the prescriptions
+subcollection back in the Firebase console to prove they are gone.
+
+## Print preview: stopped, the throwaway clinic could not be created (2027-01-01 10:03)
+
+Result: no print preview, before or after. Blocked at the clinic, exactly where the parent said to
+stop. Nothing was approved and no rules were touched.
+
+What was tried, in order:
+1. Write `users/{patient}/prescriptions/{id}` with the patient's own token -> 403. The rules let only
+   the clinic write that row, so the print test needs a real clinic and a doctor.
+2. Create the clinic straight over REST as a freshly verified account -> 403 on
+   `clinics/clinic-qaprint1`, and the same on the owner's `users/{uid}` document.
+3. The real path: the join form with a fresh, verified account (`+qa30`). The form reached
+   «تحققت من بريدي» and then failed with «تعذّر حفظ بيانات العيادة. راجع البيانات وحاول مرة أخرى.»
+   That message is thrown when the `clinics` create POST comes back not-ok (join.html:294), so the
+   rules refused the clinic the form itself writes.
+
+That third point is a possible live defect, not just my test: a brand-new doctor going through the
+join form today would stop at that step with no clinic. It was not investigated further - the parent
+asked for a stop here - and the account was deleted straight after, so the failure cannot be replayed
+without creating another one.
+
+Cleanup, verified in the Firebase console data browser after the fact:
+- Auth accounts `+qa28` (patient, handle display name), `+qa29` (doctor), `+qa30` (join test) all
+  deleted through `accounts:delete`; each returns INVALID_LOGIN_CREDENTIALS now.
+- Every Firestore write in the test was refused, so no documents were created. Console reads back
+  "This document does not exist, it will not appear in queries or snapshots" for
+  `users/zh3SFHdr41cukLl5shonm5HhjSw1`, `users/DY7GW7EcbrSeu4RJGBJ9j3XUaDr1`,
+  `users/PAzFcoxOT5b0GIgPPXEVNiJFQhJ3` and `clinics/clinic-qaprint1`.
+- Nothing was left on the live project.
