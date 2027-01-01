@@ -2462,3 +2462,31 @@ Both were real and my first measurement missed them: it only flagged an element 
 - Fixed my own loop bugs: `doctors-entry.js` reloaded on every hash clear (now one redirect per session, v2), and `auth-route.js`'s right-door redirect had the same risk (now one per session, v6). Deployed to both sites 18:42.
 - **Incident:** a commit carrying `CNAME=doctors.ayadatihalan.com` reached the main repo; GitHub dropped the main site's custom domain and set Pages to `errored`. Repaired in the same minute (CNAME restored, Pages rebuilt, both sites built with correct domains and certificates). `deploy.sh` now sets CNAME per host; never hand-edit CNAME again.
 - Next: find what the boot gate waits on that differs by origin — the service worker registered on the new host, and any origin check in the boot path.
+
+## 2027-01-01 19:02 — sign-in was dead site-wide; cause found and fixed
+
+The 18:43 "doctors host boots blank" was never host-specific. Email/password sign-in was broken on **every** host and for every account, and the tester reproduced it four times on the main site.
+
+**Cause.** Two inline scripts in `index.html` read the session straight out of Firebase Auth's own database:
+
+- `#ui-join-guard` — `indexedDB.open('firebaseLocalStorageDb')` on every poll, every 1.5s
+- `#ui-clinic-stopped` — the same, every 3s
+
+Both opened it with no version and **never closed the connection**. On an origin where the database did not exist yet, that plain open *creates* it at version 1 with no object store. The SDK's own open then needs an upgrade, the upgrade waits on the guard's open connection for ever, and `onAuthStateChanged` never fires. The login handler sits pending: no `identitytoolkit` request, no console error, no rejection, the splash never ends.
+
+That is why the brand-new `doctors.` origin died first (fresh database) and the main origin only sometimes (its database already existed, so the leak only bit when the SDK had to reopen).
+
+**Isolation, in order.** Closing the connection but still allowing the create: main host recovered, doctors host still failed (19:01, `window.__ayAuthSeen` 0, no request). Forbidding the create as well: doctors host recovered.
+
+**Fix (both in `index.html`).**
+- `#ui-join-guard` and `#ui-clinic-stopped` now never create that database: they check `indexedDB.databases()` and read only if it already exists, and they close the connection on every exit.
+- Deployed 18:55:21 (close) and 19:02:13 (never create, the one that fixed the doctors host).
+
+**Proven after 19:02:13.**
+- `doctors.ayadatihalan.com`, signed out: QA doctor sign-in → `accounts:signInWithPassword` 200 → `accounts:lookup` 200 → `securetoken` 200 → his clinic screen.
+- `ayadatihalan.com`: same account, same result; session survives a reload.
+- `ayadatihalan.com`, signed out: `qa.patient.0101` sign-in → 200s → patient portal with the empty-bookings state.
+
+**Lesson.** A script that reads another library's storage must never create it and must close it. `indexedDB.open(name)` is a write.
+
+**Still open (the campaign list, in the parent's order):** book.html ☰ links change the hash but the page stays on the guest form; the `#aya-visitor-directory` fixed overlay covering the marketing landing (z-index 9997, full viewport); the notification prompt off-screen / overlapping the install sheet / showing signed-out; guest booking has no cancel or reschedule; dialect Arabic on the patient path; ISO dates and mixed digits; `book.html:244` `TypeError: ... reading 'contains'`; the doctor name without «د.» in the clinic block; empty sign-in submit with no field hints; the ~460px booking column; 24 greyed slots with the empty message under the fold. Also: the service worker can serve a stale `index.html` (seen 67,949 bytes against a live 74,286) — a second way to get a dead page.
