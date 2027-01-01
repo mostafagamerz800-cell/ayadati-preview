@@ -147,9 +147,8 @@
   setTimeout(sync, 1200);
   setInterval(sync, 2500);                        // signing in and out happens without a route change
 
-  var obs = new MutationObserver(function () {
-    killLang();
-    if (!route() || !session()) { if (document.getElementById(BTN_ID)) removeButton(); }
-  });
+  // The observer only keeps the language pill from coming back. Whether the button belongs is
+  // decided by sync(), which knows how to read the session this build actually uses.
+  var obs = new MutationObserver(function () { killLang(); });
   obs.observe(document.body, { childList: true, subtree: true });
 })();
