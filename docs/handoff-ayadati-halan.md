@@ -1873,3 +1873,16 @@ anonymous account behind.
 Proposed fix (NOT shipped, needs the owner's word because it touches the guest path): call
 `signInAnonymously` only when there is no current user. Prove both halves afterwards - a guest still
 books, and a signed-in user stays signed in across book.html.
+
+## Guest session fix (2027-01-01 05:58, `d149068`)
+
+book.html now waits for the auth state and only calls `signInAnonymously` when there is no user.
+
+- Doctor half: signed in as a real account, opened book.html, returned to `#/doctor`. Before: the
+  app's `[DEFAULT]` session slot held a fresh anonymous uid and the app showed the signed-out
+  portal. After: the slot still holds the real account and the app shows its signed-in role gate.
+- Guest half: a fresh browser got an anonymous session and completed a real booking (day -> 15:20 ->
+  name/phone -> «تأكيد الحجز», turn 5, tracking link). Unchanged.
+- `signInAnonymously` appears in book.html only; no other page calls it.
+
+Cleanup: guest booking deleted, `publicBookings` token NOT_FOUND, throwaway account deleted.
