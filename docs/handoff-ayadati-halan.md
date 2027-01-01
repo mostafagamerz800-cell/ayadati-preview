@@ -2100,3 +2100,27 @@ Deleted: clinics `clinic-1n12rpwlw1` and `clinic-17gkexnxyh` (console, Delete do
 will not appear in queries or snapshots" in the console afterwards, and none of the accounts signs in.
 `clinics` is back to the three real clinics. No directory rows were ever created - nothing was
 approved.
+
+## The in-app directory screen is gone; «احجز مع دكتور» opens the public directory (2027-01-01 10:52)
+
+Where the button pointed: `#/directory`, which rendered the app's own React directory component (`jF`
+in the bundle) - not the public directory. That screen half-rendered: the green hero was clipped, the
+doctor list stayed on «جارٍ تحميل الأطباء…» with empty skeleton cards, and it carried a rating filter
+(«أي تقييم»، «٤ نجوم أو أكثر»). That is the page he described.
+
+Changes, commit `e89040a` on `main`:
+- The `#/directory` and `#/clinic/...` branch no longer renders that screen; it redirects to `/`, the
+  public directory. Nothing else in the app links to the removed route: the chat empty state and the
+  patient empty state now point at `/`, and the landing's «احجز مع دكتور» calls `location.assign('/')`.
+- The rating line is gone from a directory listing: `starsHtml()` in `visitor-directory.js` returns
+  nothing, so a card carries no «لا يوجد تقييم بعد» line and no capsule. The rating filter died with
+  the removed screen. What is left is `visit-rating.js`, which only appears on the patient's own
+  booking after the clinic marks the visit «تم الكشف».
+
+`?v=16`, `visitor-directory.js?v=23`, `SHELL_CACHE` `aya-shell-2027-01-01-1052`. Seen live at 412:
+landing `/downloads/landing-final-412.png`, and after the tap the public directory at
+`https://ayadatihalan.com/` with two doctors and no rating line (`/downloads/landing-dest-412.png`).
+
+Also checked for the parent: `/d/mustafa-almoallem/` and `/d/sami-tajriba/` both return 200 with their
+titles; without the trailing slash GitHub Pages answers 301 to the slashed URL. They are still
+noindex and out of the sitemap, and nothing links to them.
