@@ -1902,3 +1902,17 @@ overrides so the preview shows the intended result.
 
 Not done: regeneration on verification (needs a scheduled job, e.g. GitHub Actions), the profile
 field itself (app bundle - rebuild work), and linking the directory cards to the pages.
+
+## Doctor pages, second pass (2027-01-01 06:04)
+
+Rebuilt to the site's own language: monogram tile (`.aya-avatar`, same gradient), name + specialty,
+price pill, the card's fact rows, the rating line (capsule when ratings exist, the same empty-state
+line otherwise), the gold CTA, then his clinic with name/address/map link, «كيف تحجز» in three
+steps, and the hours laid out. 602 ms at 1.6 Mbps / 150 ms / 4x CPU; only the two Tajawal faces.
+Preview: `/d/mustafa-almoallem/`, `/d/sami-tajriba/`.
+
+Slug confirmation (design agreed, not built): on approval the dashboard shows «صفحتك على جوجل جاهزة»
+with the full link and «الرابط صحيح» / «تعديل الرابط»; the page is live but `noindex` and absent from
+the sitemap until he answers; confirming or editing locks the slug, drops `noindex` and adds it to
+the sitemap; after seven days an unanswered page goes indexable as-is. The proposed default comes
+from a curated name table, with the mechanical transliteration only as the fallback.
