@@ -1791,3 +1791,26 @@ original `format("woff2")` in place and produces `format('woff2')format("woff2")
 invalidates every face - the site renders in the fallback font with no console error. Check
 `document.fonts.size` (6), the faces' status (loaded), and that the woff2 requests return 200; a
 screenshot with the woff2 blocked must DIFFER from one without, or the fonts are not in use.
+
+## CLS: where the shifts actually come from (2027-01-01 05:33)
+
+Measured with layout-shift sources at 1.6 Mbps / 150 ms / 4x CPU, 412x823.
+
+Root, CLS 0.134: one shift of 0.16 at 1.6 s whose sources are the doctor grid AND the hero's
+controls (`DIV.aya-doctor-grid`, `DIV.vd-hero-controls`, `A.vd-ghost`, `BUTTON.vd-open-chip`), plus
+0.018 at 2.4 s from the grid alone. So it is the hero moving when the directory panel is inserted,
+not the grid filling from empty. Reserving `#vd-list` (520 px) made it WORSE (0.174) and was
+reverted - do not reserve the list.
+
+/book.html, CLS 0.060: one shift on BODY at 1.96 s - the body height changes as the booking panel
+arrives. Reserving the day row (46 px) changed nothing.
+
+Fix directions, not yet done: render the hero and the panel together (or reserve the panel's own
+space), and reserve the booking panel's height on /book.html.
+
+## Signed-in boot: no hold to fix (2027-01-01 05:34)
+
+With a saved session the app's own auth callback DOES fire: `__ayAuthSeen` at 683 ms and the
+signed-in screen at 683 ms on the same page that takes 4 s without a session. So the 4 s fallback
+only ever applied to signed-out visitors (now 250 ms), and the "signed-in boot hydrate" item is
+unnecessary. Measured with a throwaway account, deleted afterwards; no users document was created.
