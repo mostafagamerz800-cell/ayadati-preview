@@ -93,14 +93,52 @@
     document.body.appendChild(a);
   }
 
+  // The modular SDK keeps its session in IndexedDB, the older one in localStorage. Both are
+  // checked so the button does not depend on which build is on the page.
+  function sessionIdb(done) {
+    try {
+      var rq = indexedDB.open('firebaseLocalStorageDb');
+      rq.onerror = function () { done(null); };
+      rq.onsuccess = function () {
+        try {
+          var db = rq.result;
+          if (!db.objectStoreNames.contains('firebaseLocalStorage')) return done(null);
+          var g = db.transaction('firebaseLocalStorage', 'readonly').objectStore('firebaseLocalStorage').getAll();
+          g.onsuccess = function () {
+            var rows = g.result || [];
+            for (var i = 0; i < rows.length; i++) {
+              var v = rows[i] && rows[i].value;
+              if (!v || !v.uid || v.isAnonymous) continue;
+              var sts = v.stsTokenManager || {};
+              if (!sts.accessToken) continue;
+              if (sts.expirationTime && Number(sts.expirationTime) < Date.now()) continue;
+              return done({ uid: v.uid, token: sts.accessToken });
+            }
+            done(null);
+          };
+          g.onerror = function () { done(null); };
+        } catch (e) { done(null); }
+      };
+    } catch (e) { done(null); }
+  }
+
   function sync() {
     killLang();
     if (!route()) { removeButton(); mark('off-route'); return; }
     var s = session();
-    if (!s) { removeButton(); mark('no-session'); return; }
-    hasClinic(s, function (ok) {
-      if (ok) { addButton(); mark('clinic'); }
-      else { removeButton(); mark('no-clinic'); }
+    if (s) {
+      hasClinic(s, function (ok) {
+        if (ok) { addButton(); mark('clinic'); }
+        else { removeButton(); mark('no-clinic'); }
+      });
+      return;
+    }
+    sessionIdb(function (s2) {
+      if (!s2) { removeButton(); mark('no-session'); return; }
+      hasClinic(s2, function (ok) {
+        if (ok) { addButton(); mark('clinic'); }
+        else { removeButton(); mark('no-clinic'); }
+      });
     });
   }
 
