@@ -2124,3 +2124,28 @@ landing `/downloads/landing-final-412.png`, and after the tap the public directo
 Also checked for the parent: `/d/mustafa-almoallem/` and `/d/sami-tajriba/` both return 200 with their
 titles; without the trailing slash GitHub Pages answers 301 to the slashed URL. They are still
 noindex and out of the sitemap, and nothing links to them.
+
+## Doctor pages published (2027-01-01 10:54)
+
+He approved the design and said «ارفعها على الموقع الأصلي», so:
+- `INDEX_DOCTORS=True` in `tools/gen-doctor-pages.py`, generator re-run: both pages carry no robots
+  noindex, and `sitemap.xml` lists them again (5 urls).
+- `assets/doctor-slugs.js` (new, generated) maps clinicId and doctor uid to a slug; the directory card
+  renders «صفحة الطبيب» next to «احجز مع الطبيب» whenever the map has the clinic. Seen live: the link
+  goes to /d/mustafa-almoallem/ and the page title comes back right.
+- `boot-door.js`: the fixed «تصفح دليل الأطباء» pill was sitting over the cards (z-index 2e9). It now
+  removes itself as soon as the public directory has drawn.
+- `visitor-directory.js`: no rating line at all on a card until the doctor has a rating; with one, the
+  approved capsule renders. (First cut suppressed the capsule too - corrected in 5e7921f.)
+
+Bundle numbers for the question about weight: 1,447,154 bytes raw / 451,851 gzip; the removed directory
+screen is ~47 KB raw / 14 KB gzip, 3.1% of the bundle. A directory visitor loads 43 KB gzip of scripts
+for the page itself; the bundle is fetched on idle. Deleting the dead screen is not worth a separate
+rebuild.
+
+Still unseen: the capsule with a real rating row. Ratings are `clinics/{id}/ratings/{bookingId}` and the
+rule needs an existing booking id, so it needs either a real rating from his account or a throwaway
+booking on the QA clinic.
+
+Still open: clinic-b56xrj0zq2 (throwaway doctor, «عيادة د. هدى اختبار») is pending for his approval; a
+five-minute wake watches for the status change.
