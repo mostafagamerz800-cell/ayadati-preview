@@ -2188,3 +2188,32 @@ Also worth knowing: the console's data browser kept rendering the collection tre
 list on repeated navigations, which made reading back a list unreliable. Read one document at a time.
 
 clinic-b56xrj0zq2 («عيادة د. هدى اختبار») is still pending for his approval.
+
+## Reminder sender failures: the mechanism, not yet the error text (2027-01-01 11:38)
+
+Live rates on the Apps Script Triggers page: pushReminders 37.61%, pushMessages 11.74%, checkBookings
+0.43%, syncTickets 0%, sendPatientMail 0%. The two senders are the broken ones.
+
+Read from the project (`1zitU4qLrAYXl2jyvquIKVcheFPZ8Pr5d-gYLyHQ-M3KVktUdnhmw3gNS`, one file, 52,041
+chars):
+- `pushToken_()` signs in with `accounts:signInWithPassword` on **every** run - email and password from
+  Script Properties, no token reuse. Both failing senders call it at the top of the run.
+- `pushReminders()` wraps `pushReminders_()` and rethrows, so anything that throws marks the run failed.
+  Its own catch handler calls `pushToken_()` **again** to write the status row, so a failing run signs in
+  twice.
+- There is a cached-token path in the same file (`PUSH_TOKEN` property, read at line 356), and the
+  functions on the low-failure side use it. The two senders do not.
+
+That shape explains the numbers: intermittent failures concentrated in the functions that take a fresh
+password sign-in every ten minutes, and near-zero in the one that reuses a token. Firebase Identity
+Toolkit throttles repeated password sign-ins from one IP (429 / TOO_MANY_ATTEMPTS_TRY_LATER), which
+produces exactly this pattern: some runs pass, some fail, and the failing runs make it worse by signing
+in a second time inside the catch.
+
+Not proven yet: the console's Executions list shows 51 rows, all «مكتملة», with no status filter I can
+drive and a pager that does not take scripted clicks, so I have not seen the error text of a failed run.
+A ten-minute watcher is running to catch one.
+
+Fix to apply once the error text confirms it (not applied): keep the refresh token in Script Properties
+and refresh it (`securetoken.googleapis.com/v1/token`) instead of signing in with the password on every
+run, and drop the second sign-in from the failure handler.
