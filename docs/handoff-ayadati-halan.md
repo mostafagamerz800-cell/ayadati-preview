@@ -1886,3 +1886,19 @@ book.html now waits for the auth state and only calls `signInAnonymously` when t
 - `signInAnonymously` appears in book.html only; no other page calls it.
 
 Cleanup: guest booking deleted, `publicBookings` token NOT_FOUND, throwaway account deleted.
+
+## Per-doctor pages (2027-01-01 06:02)
+
+`tools/gen-doctor-pages.py` reads `doctorDirectory` from the live project and writes
+`d/<slug>/index.html` plus `sitemap.xml`. Live and unlinked: `/d/mustafa-almoallem/`,
+`/d/sami-tajriba/`. Load 772 ms at 1.6 Mbps / 150 ms / 4x CPU; only the two Tajawal faces, no app
+bundle. Each page carries canonical, OG tags, JSON-LD Physician (name, specialty, address, price
+range, map, url) and one CTA to `book.html?clinic=…`.
+
+Slugs: mechanical Arabic->Latin transliteration is poor because Arabic omits short vowels
+(مصطفى المعلم -> `mstfa-almalm`), so the generator takes an override from `tools/doctor-slugs.json`
+first - the same slot the doctor's «رابط صفحتك» field will write. The two live doctors use readable
+overrides so the preview shows the intended result.
+
+Not done: regeneration on verification (needs a scheduled job, e.g. GitHub Actions), the profile
+field itself (app bundle - rebuild work), and linking the directory cards to the pages.
