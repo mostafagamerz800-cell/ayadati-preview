@@ -2166,3 +2166,25 @@ contact card and an alert item in the same batch, so a hand-made REST booking is
 What it needs: a real run of the book flow with a session that can write (the headless run ended on the
 confirm screen without a write), or a rating from the owner's own account on a finished visit. Until
 then the capsule is corrected in code and unproven on screen.
+
+## The QA-clinic booking test, and why the capsule is still unproven (2027-01-01 11:05)
+
+A guest booking through `book.html?clinic=clinic-yrt8l4qcuc` did work on the second attempt: turn 7,
+2027-01-02 09:00, name «مريض اختبار التقييم», tracking link shown. Booking id `bmycrgkmi5o5j230d182s`,
+deleted afterwards through the console (Delete document), and the collection reads empty again.
+
+The first attempt wrote nothing, and that was my automation, not the app: the slot click did not land
+on a selectable chip before the confirm click. When the slot was chosen by its own shape
+(`^\d{2}:\d{2}$`, visible) and «تأكيد الحجز» was clicked after it, the booking was written first time.
+
+The rating never got written. The rating rule wants `exists(clinics/{c}/bookings/{bookingId})`, and the
+booking id was only reachable through a query on `createdBy == uid`; that query came back empty for the
+anonymous session the booking page used, so no row could be posted. The capsule is therefore still
+corrected in code and unseen on screen. Next attempt should keep the booking id from the network
+response (or the booking page's own state) rather than re-deriving it, then rate and screenshot before
+deleting.
+
+Also worth knowing: the console's data browser kept rendering the collection tree instead of the doc
+list on repeated navigations, which made reading back a list unreliable. Read one document at a time.
+
+clinic-b56xrj0zq2 («عيادة د. هدى اختبار») is still pending for his approval.
