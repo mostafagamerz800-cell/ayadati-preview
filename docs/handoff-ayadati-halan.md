@@ -2345,3 +2345,15 @@ Request interception on the live site does NOT work for this (the applied colour
 - Alternative if seeding keeps fighting: one page load, click «تسجيل الدخول», fill `auth-email`/`auth-password`, then click the `type=submit` button and WATCH the XHR list until an identitytoolkit request appears; only then continue. The 16:00 attempt signed in this way successfully, so the path works when the click lands.
 - Address rule, generator half: shipped as 038a05e. `tools/gen-doctor-pages.py` prints governorate + city only via `place()` using `tools/gov-centers.json` (codes) or plain names, and the street address and map link are gone from title, description, structured data and the visible «العنوان» block. Verified by regenerating locally: «الإسماعيلية — قسم ثالث الإسماعيلية» everywhere, zero map links. His own page is deliberately NOT regenerated (guard: his card keeps printing «اسوان» until he answers).
 - Visit-save message: moved to the top of the «زيارة جديدة» card and reworded (095e5da, bundle ?v=21). Live, page boots clean with zero console errors; the sheet itself is unverified until a session exists.
+
+### Dashboard CSS harness — the cheap road, with what is already known
+
+IndexedDB seeding is dead: the app page holds `firebaseLocalStorageDb` open, so reopening at a higher version returns `blocked`, and the store is never created on the public origin. Do not spend another run on it.
+
+Cheap road (parent approved): a local stub page that loads the real stylesheet and uses the real class names, screenshotted at 412 and 1440. Every screenshot from it must be labelled as a stub, never as the live app.
+
+Known facts to build it with:
+- The live stylesheet is `/assets/app-390f2f921e.css` (265,748 bytes), already downloaded to `/workspace/shot/stub/app.css`.
+- `.portal-metrics{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:10px}` and `.portal-metrics>.portal-metric{flex:0 0 46%!important;min-width:46%!important}` are the whole cause of the clipped third card; the fix is `flex:1 1 0;min-width:0` on the cards, keeping the 10px gap and no wrap.
+- `.portal-logout` is NOT in that stylesheet (grep returns only .portal-metric/.portal-metrics), so the floating pills are styled elsewhere — find them in the bundle (`app-217e078af3.js`) by class name before building the stub, or the stub will not reproduce them.
+- Queue row classes are not known yet either; the fastest way to get both is one signed-in DOM dump whenever a session exists, and until then the stub covers the metrics row only.
