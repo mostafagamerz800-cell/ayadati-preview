@@ -488,6 +488,15 @@ async function confirmBooking() {
     // booking is turn = counter.next and the counter moves to counter.next + 1. A clinic whose
     // counter does not exist yet starts at 2, which makes its first booking turn 1.
     step("uid", state.uid);
+    // The page decides the slot question itself, so the message the patient reads is only
+    // about the slot when the slot really is taken.
+    var slotSnap = await getDoc(slotRef);
+    step("slotLock", slotSnap.exists() ? "taken" : "free");
+    if (slotSnap.exists()) {
+      var takenErr = new Error("slot already locked");
+      takenErr.code = "slot-unavailable";
+      throw takenErr;
+    }
     var counterSnap = await getDoc(counterRef);
     step("counter", counterSnap.exists() ? String(counterSnap.data().next) : "none");
     var hasCounter = counterSnap.exists();
@@ -565,15 +574,16 @@ async function confirmBooking() {
     var raw = (e && e.message) || String(e);
     step("error", code + " " + raw);
     window.__bookDiagText = diag.join(" | ");
-    if (code === "permission-denied") {
-      say("formMsg", "لم يُسجَّل الحجز. ربما حُجز هذا الميعاد، فعُد إلى المواعيد واختر غيره.");
-    } else if (code === "unavailable" || code === "deadline-exceeded") {
-      say("formMsg", "انقطع الاتصال. يُرجى إعادة تأكيد الحجز.");
+    // What the patient reads never carries the technical error: no code, no uid, no batch id,
+    // and never a claim about the slot unless the page itself found the slot taken.
+    if (code === "slot-unavailable") {
+      say("formMsg", "هذا الميعاد لم يعد متاحًا. اختَر ميعادًا آخر من القائمة.");
+    } else if (code === "unavailable" || code === "deadline-exceeded" || code === "network-request-failed") {
+      say("formMsg", "انقطع الاتصال قبل تأكيد الحجز. يُرجى إعادة تأكيد الحجز.");
     } else {
-      say("formMsg", "لم يُسجَّل الحجز. يُرجى المحاولة مرة أخرى، وإن تكرر ذلك فتواصل مع العيادة.");
+      say("formMsg", "تعذّر تأكيد الحجز الآن، ولم يُسجَّل شيء. يُرجى المحاولة مرة أخرى، وإن تكرر ذلك فتواصل مع العيادة.");
     }
-    var box = el("formMsg");
-    box.textContent = box.textContent + "\n[" + code + "] " + raw + "\n" + diag.join(" | ");
+    try { console.warn("[book] " + code + " " + raw + " | " + diag.join(" | ")); } catch (e2) {}
   } finally {
     state.busy = false;
     el("confirmBtn").disabled = false;
