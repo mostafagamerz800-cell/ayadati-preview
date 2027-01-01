@@ -2454,3 +2454,11 @@ Both were real and my first measurement missed them: it only flagged an element 
 - `deploy.sh` pushes the same build to both repos and sets CNAME per host (main keeps `ayadatihalan.com`, doctors gets `doctors.ayadatihalan.com`). Use it instead of `git push origin main` from now on. A plain push to the doctors repo will be rejected non-fast-forward because GitHub adds its own CNAME commit — the script handles that.
 - Token note: the fine-grained token «Ayadati builder» had `ayadati-doctors` added to its repository access. Nothing else on it changed.
 - Still open from the pass: reception invite pending acceptance (qa.reception.0101@ayadati-test.example), reception door unproven, reception-cannot-open-doctor-pages unproven, and the three throwaway accounts are still standing.
+
+## 2027-01-01 18:43 — doctors host: serves, boots blank
+
+- `doctors.ayadatihalan.com` added to Firebase Authentication → Authorized domains (18:38). That fixes the Google popup being closed.
+- **Open defect:** after sign-in on the doctors host the app goes blank — splash shows, `#root` holds ~87 KB of markup, no text renders. The same account boots fine on `ayadatihalan.com` in the same minute, so it is host-specific.
+- Fixed my own loop bugs: `doctors-entry.js` reloaded on every hash clear (now one redirect per session, v2), and `auth-route.js`'s right-door redirect had the same risk (now one per session, v6). Deployed to both sites 18:42.
+- **Incident:** a commit carrying `CNAME=doctors.ayadatihalan.com` reached the main repo; GitHub dropped the main site's custom domain and set Pages to `errored`. Repaired in the same minute (CNAME restored, Pages rebuilt, both sites built with correct domains and certificates). `deploy.sh` now sets CNAME per host; never hand-edit CNAME again.
+- Next: find what the boot gate waits on that differs by origin — the service worker registered on the new host, and any origin check in the boot path.
