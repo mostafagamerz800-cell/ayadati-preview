@@ -1966,3 +1966,32 @@ verified to reach the patient screen and then deleted through `accounts:delete`;
 returns INVALID_LOGIN_CREDENTIALS. Its Firestore `users/{uid}` document, if the app created one,
 could not be checked or removed from outside - Firestore denies reads of `users/*` to anyone who is
 not signed in as that account. Worth checking from the admin screen.
+
+## The patient greeting no longer prints an email handle (2027-01-01 09:52)
+
+The patient dashboard heading was `مرحبًا، {name}.`, and the name came from the account's
+`displayName`. At sign-up the app stored the email's local part as `displayName` when the form had no
+name (`(r?.name || email.split('@')[0])`), so an email patient was greeted by their handle
+(`مرحبًا، mostafagamerz800+qa26.`). Two changes in `assets/app-217e078af3.js`:
+
+1. Sign-up stores a display name only when the form actually supplied one - no email fallback.
+2. The heading drops the name and reads «مرحبًا» alone when the stored name is empty or looks like a
+   handle (contains `@`, `+`, or a digit). This also covers the accounts that already have a handle
+   saved as their name, which fix 1 cannot reach.
+
+`index.html` `?v=13`, `SHELL_CACHE` `aya-shell-2027-01-01-0950`, commit `c4427f0` on `main`.
+Verified live on the patient screen at 412 px with a throwaway account, both halves:
+no display name -> h1 «مرحبًا» (`/downloads/greet-noname.png`); display name set to
+`mostafagamerz800+qa27` -> h1 «مرحبًا» (`/downloads/greet-handle.png`). Account deleted afterwards;
+sign-in now returns INVALID_LOGIN_CREDENTIALS.
+
+Left as it is, flagged: the messages screen still falls back to `displayName` for the patient's name
+in a clinic conversation (`...?.name || ET.currentUser?.displayName || 'مريض'`), and the prescription
+print uses `displayName`. Both show the handle only when there is no real name, and changing the
+print path means touching the doctor's flow, so neither was changed without being asked.
+
+## Leftover users document after the qa26 deletion (2027-01-01 09:48)
+
+Read in the Firebase console data browser (the console sees every document, whatever the rules say):
+`users/OmcAilJpH5WsbQfPSPNAiQvg2uv2` -> "This document does not exist, it will not appear in queries
+or snapshots." So deleting the auth account left nothing behind; nothing to clean up.
