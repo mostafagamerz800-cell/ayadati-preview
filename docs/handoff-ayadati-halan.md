@@ -2513,3 +2513,17 @@ Next: find where the call action stops before writing, fix it, and harden the wr
 **Test data standing in the QA clinic:** one walk-in patient «مريض اختبار / 01000000000». Remove with the clinic at the end of the pass, and put the clinic back to `pending`.
 
 **Still open from the campaign:** TV controller counts 1,2,3 instead of reading the queue; patient-file modal stays open across navigation; «أضف المصروف» validates on render and accepts an empty amount as 0; accounting contradictions; blank «الإعلانات/الرسائل/رأيك» rows; TV header shows the doctor's name as the clinic; KPI card clipped at 390px; patient «المزيد» offers clinic pages; reception can open #/dashboard, #/accounting, #/billing, #/clinic/profile; email-confirmation gate in front of invited reception; invite page says «إنشاء حساب مريض»; raw `<p>` markup leaking; «واجهة العيادة» sends a clinic doctor to the marketing page; no-clinic doctor dead-ends on #/patient; ISO dates on confirm and tracking; three currency wordings; directory cards are divs not links; closed day renders a full grid of greyed slots; install banner over content.
+
+## 2027-01-01 19:37–19:52 — queue: two real defects fixed, the write still does not land
+
+**Fixed and deployed.**
+- `assets/app-217e078af3.js` v23 (19:37:25): the call action no longer returns early when `meta/queueState.currentInConsult` points at a booking that no longer exists. It checks the pointer against the clinic's bookings inside the same transaction, clears a dangling one, and carries on. The QA clinic had exactly that (`amCBBZHec0nY7jbAxkp1`).
+- v25 (19:45:45) and v26 (19:48:18, debug removed): the shared action wrapper can no longer kill the screen. It clears its busy flag always, allows a retry after 15s if a previous action never settled, and races each action against a 15s timeout that surfaces «لم يُحفظ التغيير. حاول مرة أخرى.» instead of silence. Proven with a temporary debug hook inside the call action: with the old code the hook never fired (the action was not running at all); with the fix it runs, reads both bookings (statuses `arrived`), and picks turn 9. Dashboard re-verified healthy on v26.
+
+**Still broken: the transaction never commits.** After the fix the action runs and opens its Firestore transaction, but there is no `commit`, no error, no timeout message within 20s, and the queue does not move. The client also issues 16–20 Listen requests per 8–10s continuously, a data layer that never settles.
+
+**Deployed rules, read from the console (not the repo draft).** Header states the contract: every status change must name the caller in `lastActor` and append a `bookings/{id}/history/{ts}` entry in the same write. The queue transaction does exactly that (booking update + history + `meta/queueState`, one transaction), so the rules permit it. Bare REST writes that omit the history entry are refused with 403 — that is the rules working, not a block on the doctor. **Do not conclude from a 403 on a bare PATCH that the doctor cannot write.**
+
+**Next:** watch `documents:beginTransaction` / `batchGet` on a click and find why the transaction's first read never returns — and why a `getDocs` that the UI's own listener can serve comes back empty to the action.
+
+**Test data in the QA clinic (remove at the end, then set the clinic back to `pending`):** two walk-in patients «مريض اختبار» (turns 9 and 10), plus the walk-in created during the campaign.
