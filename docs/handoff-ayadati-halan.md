@@ -2436,3 +2436,13 @@ Both were real and my first measurement missed them: it only flagged an element 
 - **Doctor ☰ menu today:** الإعلانات، عياداتك، فريق الاستقبال، محاسبة العيادة، فواتير الأطباء، بيانات العيادة، واجهة العيادة، تسجيل الخروج. «بيانات العيادة» appears here and again in settings «روابط» — two labels, one route.
 - **Throwaway doctor:** qa.builder.0101@ayadati-test.example (created in the console). No profile and no clinic, so it lands on the "no clinic data" state; captures still use the QA doctor account, which works.
 - **Not proven:** patient and reception sign-in doors — no such test accounts exist yet.
+
+## 2027-01-01 — one form, right door; and what it cost to find
+
+- **The app ignores hash changes.** Setting `location.hash` does not re-render; only a real load honours the route. Any routing fix from a script must `location.replace(...)` and reload, not nudge the hash. This cost three deploys to learn.
+- **`assets/auth-route.js` (v5):** `#/portal` forwards to the single sign-in form; «تغيير البوابة» hidden; when the app refuses a portal it names the account's real one, and the script loads that route. Steps are wrapped in try/catch because mutating text the app re-renders over can throw and kill the tick.
+- **Sign-out** lands on the directory (capture sent). The app resets the `#/directory` hash for anonymous visitors, so the directory page is what lands.
+- **Patient door proven** with qa.patient.0101@ayadati-test.example: sign-in → `#/patient`, patient portal, no refusal wall; unverified accounts then hit the app's own «حسابك في انتظار تأكيد البريد» gate with «أكمل من غير تأكيد».
+- **Reception door unproven:** a fresh account is auto-assigned the patient role; reception exists only as a clinic member invited from the doctor's dashboard.
+- **Throwaways created** (password Builder!0101Qa, all @ayadati-test.example): qa.builder.0101, qa.patient.0101, qa.reception.0101. To be deleted with the QA clinic data at the end of the pass.
+- **doctors.ayadatihalan.com:** needs a second Pages site (one custom domain per Pages site). DNS line for the user: CNAME, host `doctors`, value `mostafagamerz800-cell.github.io`. Second site chosen over a redirect.
