@@ -1927,3 +1927,22 @@ the design - that drops the noindex and puts the pages back in the sitemap.
 Agreed with main: when the seven days run out the slug that gets indexed is the curated proposal,
 never the mechanical fallback. The confirmation card itself is dashboard work and belongs with the
 rebuild.
+
+## Western digits everywhere (2027-01-01 09:26)
+
+Only the money helper normalised digits; everything else printed what the doctor typed. Changed:
+`track.html` and `book.html` (esc() normalises), `visitor-directory.js` (same), the doctor page
+generator (address/price/JSON-LD), `join.html` (phone, price, address, centre and doctor name are
+normalised before validation and storage - this also fixed a doctor typing «١٥٠» as a fee being told
+to enter a price), and a new `assets/latn-digits.js` that normalises every text node and re-runs on
+mutation, which is what catches the bundle's static strings («جولة سريعة · ١ من ٧», the landing step
+numbers, the ١٢/١٣/١٤ demo numbers). Verified: no Arabic-Indic digits in any visible text on the
+directory.
+
+## Header icons (2027-01-01 09:26, preview only)
+
+Brand-drawn bell (soft shoulder, crown nub, small gold clapper) and moon (drawn crescent plus a gold
+four-point star), same 18 px inside the same 44 px tile, same positions, menu button untouched.
+Screenshot `/downloads/header-icons.png`. NOT shipped - waiting on approval. The live icons are the
+Lucide paths in the bundle (`sk` for bell, `UA` for moon); replacing those two path arrays is the
+whole change.
