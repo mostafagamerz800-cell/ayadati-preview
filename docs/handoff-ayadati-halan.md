@@ -2309,3 +2309,9 @@ The deployed bundle carries these two rules, and they are the whole defect:
     .portal-metrics>.portal-metric{flex:0 0 46%!important;min-width:46%!important;scroll-snap-align:start}
 
 Each card is pinned at 46% of the row and the row cannot wrap, so three cards need 138% and the third sits off the right edge behind a horizontal scroller. The document itself never overflows, which is why it reads as «الصفحة أكبر من الموبايل» while the page width measures exactly the viewport. Fix: make the three cards share the row (`flex:1 1 0;min-width:0`) with the same gap, keep `nowrap`, drop the horizontal scroll; then verify at 412 that all three fit and the document still measures 412.
+
+### The /trial/ page — what it was and how to see it
+
+- The page the user keeps screenshotting is ours: `trial/accent` (and `trial/accent2`, `trial/gis`), added in 630d34f and removed from main in 82a5221 on 2026-12-26 with the message «remove the design trial pages: they were live and reading and writing the demo project». Every trial path returns 404 today, so his screenshots are of a cached or saved copy, not a live page.
+- Recovered for viewing without deploying: `git show 630d34f:trial/accent/index.html > /workspace/shot/trialpreview/index.html`, symlink `/workspace/shot/trialpreview/assets -> /home/sandbox/repo/assets`, serve that directory and screenshot. Captures sent to main as trial-412.png and trial-1440.png; neither width overflows.
+- The accent values to build the identity pass from, per the parent: teal `#12a594` base with `#17C3B2` highlights, applied where the trial applied them (icons, links, chips, queue indicator); icon glyphs a shade deeper than #12a594; green lighter and calmer; gold out of the accents; pale mint tiles unchanged; layout, spacing, behaviour untouched. Two levels offered, screenshots to main before anything is published.
