@@ -2446,3 +2446,11 @@ Both were real and my first measurement missed them: it only flagged an element 
 - **Reception door unproven:** a fresh account is auto-assigned the patient role; reception exists only as a clinic member invited from the doctor's dashboard.
 - **Throwaways created** (password Builder!0101Qa, all @ayadati-test.example): qa.builder.0101, qa.patient.0101, qa.reception.0101. To be deleted with the QA clinic data at the end of the pass.
 - **doctors.ayadatihalan.com:** needs a second Pages site (one custom domain per Pages site). DNS line for the user: CNAME, host `doctors`, value `mostafagamerz800-cell.github.io`. Second site chosen over a redirect.
+
+## 2027-01-01 — doctors.ayadatihalan.com is live
+
+- Second Pages site: repo `mostafagamerz800-cell/ayadati-doctors` (public), same build as `ayadati-preview`, custom domain `doctors.ayadatihalan.com`, certificate approved, **HTTPS enforced** (`http` → 301 → `https`, both 200).
+- Entry difference is one script, `assets/doctors-entry.js`: on a `doctors.` host it sends the app to `#/doctor`; on `ayadatihalan.com` it does nothing. Verified: the doctors host opens the doctor portal form, the main host still opens the patient landing.
+- `deploy.sh` pushes the same build to both repos and sets CNAME per host (main keeps `ayadatihalan.com`, doctors gets `doctors.ayadatihalan.com`). Use it instead of `git push origin main` from now on. A plain push to the doctors repo will be rejected non-fast-forward because GitHub adds its own CNAME commit — the script handles that.
+- Token note: the fine-grained token «Ayadati builder» had `ayadati-doctors` added to its repository access. Nothing else on it changed.
+- Still open from the pass: reception invite pending acceptance (qa.reception.0101@ayadati-test.example), reception door unproven, reception-cannot-open-doctor-pages unproven, and the three throwaway accounts are still standing.
