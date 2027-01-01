@@ -2411,3 +2411,11 @@ Cleanup: QA clinic reverted to `pending` (read back with the doctor's token), bo
 - **Floating elements.** `.clinic-switch` was `position:fixed` in a corner; it is now static and relocated into `.portal-workspace` by the same script. `#pf-toast` moved from top-centre to the bottom above the nav (deployed, not yet seen firing). The «شاشة العيادة» chip was already in the flow.
 - **Add patient was never broken.** Two patients added, queue showed 2, counters 2/2, a file per patient. The false defect came from the automation's coordinate clicks missing the button on the emulated phone viewport — a direct click on the same element submits. Lesson: suspect the instrument before the product; verify with a JS `.click()` or `form.requestSubmit()` before calling a control dead.
 - Cleanup: both test bookings and both patient files deleted through the console (verify the dialog's Document Location before every delete — the collection menu and the document menu look alike and one of them targets the whole clinic). Clinic back to `pending`; bookings, patients, files all 0.
+
+## 2027-01-01 — pill clipping and queue overlap (488b6bb)
+
+Both were real and my first measurement missed them: it only flagged an element past the viewport edge by more than 2px, so a chip sitting flush at 412 counted as clean. Do not reuse that check.
+
+- **The «شاشة العيادة» chip was never in the page.** clinic-tools.js inserts it before the workspace exists, so it landed as a body child: full width, no padding, right edge on the screen edge. `fix-412.js` now moves it (and `.clinic-switch`) into `.portal-workspace` once that exists, with `max-width:calc(100% - 2px)`.
+- **The queue heading collided.** Title, count, add-patient button and follow-ups box shared one flex line. At ≤600px it wraps and children shrink.
+- Verification that actually matches the eye: compare the chip's right edge against the workspace content box, and compare every pair of heading children for intersection. Live 412: pill 299–398 of 412; heading children [277–379], [33–198], [243–379] with zero intersections. 1440: pill 1237–1336, zero intersections.
