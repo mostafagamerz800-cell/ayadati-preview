@@ -2368,3 +2368,10 @@ Known facts to build it with:
   - `21bea05` the turn number and the row's action buttons are pills (`border-radius:999px` on `.queue-turn`, `.portal-row-actions button`, `.mvp-queue-row button`).
 - OWED: visual proof of all of the above on the LIVE dashboard at 412 and 1440. The stub proves the CSS; the live screens still need a session. Do not call them closed until looked at.
 - Session hunt closed for now: JS click, real mouse click, fresh profile, and IndexedDB seeding all failed to reach the auth endpoint (only `/version.json` is ever requested during submit). Egress and credentials are fine when tested directly, so it is the harness, not the product.
+
+## 2027-01-01 — booking page: governorate and city only (80330fe)
+
+- The doctor header on `book.html` now prints governorate + city through `placeLabel(d)`, never the street. The «الاتجاهات» chip is gone from the pre-booking page.
+- Full address and the map button stay where the booking exists: the booking document keeps `address` + `mapsUrl`, and `track.html` prints both with its «موقع العيادة» button.
+- `book.html` carries an inline `CENTERS` map generated from `tools/gov-centers.json` (365 centers) so a center code prints as a name. The governorate table in `book.html` was left exactly as deployed: it maps EG19 → «أسوان» while the app's own table says الإسماعيلية, and his row must keep printing what it prints today until he answers the Aswan/Ismailia question. Two tables in the product disagree; only his answer settles his row.
+- Verified on the live page at 412: header «أسوان» (unchanged), zero directions links, zero elements outside the viewport, zero console errors.
