@@ -1852,3 +1852,24 @@ before approval is proven repeatedly: registration -> verification -> clinic -> 
 Proven separately this day: a patient booking on an approved clinic writes
 `clinics/{id}/bookings/{bookingId}` (status, slotAt) and `publicBookings/{token}` (confirmed, turn),
 i.e. the document the doctor's queue reads.
+
+## Anonymous sign-in: reuse, and a session-loss bug (2027-01-01 05:52)
+
+Where: book.html, its module script imports `initializeAuth, browserLocalPersistence,
+signInAnonymously` and calls `signInAnonymously(auth)` unconditionally on load; `onAuthStateChanged`
+then keeps `state.uid`. It exists so a guest can book without an account (the rules want an
+authenticated caller).
+
+Reuse: within one browser the session is reused - same uid across a reload, a second tab and the
+home page. A new anonymous account appears only with no stored session (first visit, private mode,
+cleared storage, fresh automation profile). So it is not one account per page view; the 286 are
+mostly fresh-profile visits, my own headless runs included.
+
+The bug: because the call is unconditional it REPLACES a real session. Signed in as a real account,
+opened book.html -> the stored session became a new anonymous uid, and `#/doctor` then showed the
+signed-out portal. A doctor or patient who opens the booking page is signed out and leaves one more
+anonymous account behind.
+
+Proposed fix (NOT shipped, needs the owner's word because it touches the guest path): call
+`signInAnonymously` only when there is no current user. Prove both halves afterwards - a guest still
+books, and a signed-in user stays signed in across book.html.
