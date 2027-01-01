@@ -1946,3 +1946,23 @@ four-point star), same 18 px inside the same 44 px tile, same positions, menu bu
 Screenshot `/downloads/header-icons.png`. NOT shipped - waiting on approval. The live icons are the
 Lucide paths in the bundle (`sk` for bell, `UA` for moon); replacing those two path arrays is the
 whole change.
+
+## Logout button no longer floats over the bottom bar (2027-01-01 09:44)
+
+The signed-in screens had the floating «تسجيل الخروج» button sitting on the end of the bottom bar,
+covering «المزيد» and «اشتراكك». The button is a fixed element in the bundle with its own bottom
+offset; the bar itself is untouched. Change: the button's `bottom` went from 14 px to 80 px in
+`assets/app-217e078af3.js` (the bar is 63 px tall, 7 px from the bottom, so 80 px clears it with a
+few px of air). Cache name bumped to `aya-shell-2027-01-01-0940`. Deployed on `main`.
+
+Measured live on the patient screen at 412 px wide, signed in, both install/notification prompts
+dismissed: logout button bottom 80 px, y 777; bottom bar 394 px wide at x 9, 63 px tall, 7 px from
+the bottom, radius 21. Bar geometry unchanged from before the fix. Screenshot
+`/downloads/logout-after3.png` shows all five bar items («الأطباء»، «حجوزاتي»، «الرسائل»، «المزيد»،
+«اشتراكك») fully visible with the logout button above the bar.
+
+The throwaway account `mostafagamerz800+qa26@gmail.com` (uid `OmcAilJpH5WsbQfPSPNAiQvg2uv2`) was
+verified to reach the patient screen and then deleted through `accounts:delete`; sign-in with it now
+returns INVALID_LOGIN_CREDENTIALS. Its Firestore `users/{uid}` document, if the app created one,
+could not be checked or removed from outside - Firestore denies reads of `users/*` to anyone who is
+not signed in as that account. Worth checking from the admin screen.
