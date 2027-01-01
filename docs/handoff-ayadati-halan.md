@@ -2250,3 +2250,10 @@ list. The parent agreed not to revert on the rolling number.
 Standing plan: a one-shot wake at 09:00 on 2 Jan re-reads the rate and reverts the refresh-token change
 without asking if pushReminders has not fallen below 37%. The ten-minute failure watcher stays until a
 real failure message is seen or a full day passes with none.
+
+## Jan 1, 2:55 PM — approve, error copy, TV screen, and a deploy mistake
+
+- Booking error copy: a failed confirmation never shows the code, the raw Firestore text or the uid; the page checks the slot lock itself before writing, so «ربما حُجز هذا الميعاد» only appears when the slot really is taken. Live in book.html (main b139055).
+- TV screen: /controller.html published (noindex, sign-in required); «شاشة العيادة» button wired for #/doctor and #/reception; clinic-tools.js reads the session from IndexedDB as well as localStorage (the app's build keeps it in IndexedDB), and the MutationObserver no longer removes the button.
+- Admin approve: the verification tab's approve wrote verification only; activation lived in the clinic-list toggle. Approve now writes status:'active' in the same write, and the publish result is surfaced as «لم تُنشر البطاقة في الدليل. السبب: …» instead of being swallowed.
+- Mistake to remember: copying index.html and sw.js from the internal worktree into main rolled the live app back to an older bundle for 16 minutes (14:37–14:53). The internal branch lags main. Never copy those two files from internal; always take them from main.
