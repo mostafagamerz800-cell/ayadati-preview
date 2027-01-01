@@ -2404,3 +2404,10 @@ Live captures: 412 and 1440, `/downloads/cloud-browser-20270101-150033.png` and 
 - A pending clinic is NOT a splash hang: the real browser shows the amber «عيادتك في المراجعة» banner with the missing items. That theory is retired.
 
 Cleanup: QA clinic reverted to `pending` (read back with the doctor's token), bookings/files/patients 0, browser lease released.
+
+## 2027-01-01 — 412 fixes and a harness correction (e4f42a0 … f943639)
+
+- **Metrics row now fits a phone.** Two cards per row at ≤900px, measured live at 412: 187px cards at x=14 and x=211, document width 412, zero elements outside the viewport. At 1440: three in a row, 406px each. The stylesheet's own two-column rules were being beaten by a later three-column rule, so `assets/fix-412.js` also applies the grid inline with priority and re-applies on resize. Do not trust the CSS text for this one — measure `getBoundingClientRect` on the live page.
+- **Floating elements.** `.clinic-switch` was `position:fixed` in a corner; it is now static and relocated into `.portal-workspace` by the same script. `#pf-toast` moved from top-centre to the bottom above the nav (deployed, not yet seen firing). The «شاشة العيادة» chip was already in the flow.
+- **Add patient was never broken.** Two patients added, queue showed 2, counters 2/2, a file per patient. The false defect came from the automation's coordinate clicks missing the button on the emulated phone viewport — a direct click on the same element submits. Lesson: suspect the instrument before the product; verify with a JS `.click()` or `form.requestSubmit()` before calling a control dead.
+- Cleanup: both test bookings and both patient files deleted through the console (verify the dialog's Document Location before every delete — the collection menu and the document menu look alike and one of them targets the whole clinic). Clinic back to `pending`; bookings, patients, files all 0.
