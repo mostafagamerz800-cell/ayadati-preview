@@ -1766,3 +1766,12 @@ render-blocking stylesheet with the base64 Tajawal faces inside it, which is the
 Still open on speed: the signed-in boot still pays the 4 s when the auth callback stalls (hydrate
 from `localStorage['firebase:authUser:…']` instead of waiting); route-level splitting inside the
 bundle; fonts out of the CSS; the two stacked banners over the login card; cache headers.
+
+## The two bottom banners (2027-01-01 04:23)
+
+`#pf-install-bar` (bottom 0, 97 px tall, z 2147483000) and `#pf-notif` (bottom 86, 110 px tall,
+z 8500) overlapped by 23 px on the app home, so the notification prompt's lower edge sat behind the
+install bar. index.html now keeps `#pf-notif` above the install bar: bottom = bar height + 12,
+reset when the bar is dismissed (a 700 ms interval plus a resize listener; neither component
+changed). Verified on the live app home: install bar 714-811, notification 604-714, 12 px gap
+(`/downloads/banners-now.png`).
