@@ -2490,3 +2490,26 @@ That is why the brand-new `doctors.` origin died first (fresh database) and the 
 **Lesson.** A script that reads another library's storage must never create it and must close it. `indexedDB.open(name)` is a write.
 
 **Still open (the campaign list, in the parent's order):** book.html ☰ links change the hash but the page stays on the guest form; the `#aya-visitor-directory` fixed overlay covering the marketing landing (z-index 9997, full viewport); the notification prompt off-screen / overlapping the install sheet / showing signed-out; guest booking has no cancel or reschedule; dialect Arabic on the patient path; ISO dates and mixed digits; `book.html:244` `TypeError: ... reading 'contains'`; the doctor name without «د.» in the clinic block; empty sign-in submit with no field hints; the ~460px booking column; 24 greyed slots with the empty message under the fold. Also: the service worker can serve a stale `index.html` (seen 67,949 bytes against a live 74,286) — a second way to get a dead page.
+
+## 2027-01-01 19:12–19:27 — front page, service worker, patient door, QA clinic
+
+**Front page (fixed, proven).** Three layers were covering the doctor landing at `/`, not one:
+1. `#aya-visitor-directory` took over the root. It now has its own route (`#/directory`) and never covers the landing (`visitor-directory.js` v27+).
+2. The app's own boot screen (`#aya-boot-static`) stayed full-screen over the marketing page because only the app dismisses it, and on the landing the app never draws. The landing now dismisses it.
+3. `boot-door.js`'s floating «تصفّح دليل الأطباء» sat over the hero and pointed at `/`. It no longer shows on the landing and points at the directory route.
+
+The hero now carries both halves: «افتح التطبيق» (doctor) and «احجز مع دكتور» (patient, outline style), wired to open the directory **in place**. It must not use the hash: the app loads on the landing too and normalises an unknown route back to `/`, which threw the visitor out of the directory. `window.__ayaOpenDirectory()` in `visitor-directory.js` opens it without touching the URL, and `auth-route.js` matches the button by label prefix (the trailing arrow broke an exact match).
+
+**Service worker (fixed, proven).** It had `skipWaiting` + `clients.claim` already, but: the shell cache name was frozen at `aya-shell-2027-01-01-1515` for the whole evening, the navigate network-first wait was 1500ms (so a slow line always got the cached old build), and the page deliberately did not reload when a new worker took over. Now `deploy.sh` stamps a fresh cache name on every deploy, the wait is 6000ms, and the page reloads once on `controllerchange` (guarded by `sessionStorage['aya-sw-reloaded']`). Proven by loading the site, deploying a marker build, and watching the untouched tab move from build `2026-12-31-1551` to `2027-01-01-1923` with the old cache deleted.
+
+**QA clinic.** `clinic-tfwh7euevu` set to `active` through the Firebase console (the doctor's token cannot — rules return PERMISSION_DENIED, correctly). All 16 fields intact afterwards. `clinicDirectory` unchanged: one card (`clinic-f84r64g0eq`), the QA clinic not in it. Activation unlocked **no** screens: the account still shows «عيادتك في المراجعة — بقي أن تُكمل: رقم القيد في النقابة، صورة شهادة القيد», so the review gate is the verification fields, not `status`. The dashboard and queue are reachable on that account.
+
+**Queue (diagnosed, not fixed).** Every queue action goes through one wrapper: `if (busy) return false; busy = true; try { await action() } catch { show(error) } finally { if (epoch unchanged) busy = false }`. Two defects:
+- The action never reaches its write. Reproduced on the QA doctor with a walk-in patient: «استدعاء التالي» produced 21 Firestore requests, all Listen long-polls, **zero `documents:commit`**, no state change, no error.
+- A hung action leaves `busy` true forever, so every later button returns silently. This is why «تم الكشف» (a purely local sheet) did nothing for the tester.
+
+Next: find where the call action stops before writing, fix it, and harden the wrapper (timeout, visible failure, busy always cleared).
+
+**Test data standing in the QA clinic:** one walk-in patient «مريض اختبار / 01000000000». Remove with the clinic at the end of the pass, and put the clinic back to `pending`.
+
+**Still open from the campaign:** TV controller counts 1,2,3 instead of reading the queue; patient-file modal stays open across navigation; «أضف المصروف» validates on render and accepts an empty amount as 0; accounting contradictions; blank «الإعلانات/الرسائل/رأيك» rows; TV header shows the doctor's name as the clinic; KPI card clipped at 390px; patient «المزيد» offers clinic pages; reception can open #/dashboard, #/accounting, #/billing, #/clinic/profile; email-confirmation gate in front of invited reception; invite page says «إنشاء حساب مريض»; raw `<p>` markup leaking; «واجهة العيادة» sends a clinic doctor to the marketing page; no-clinic doctor dead-ends on #/patient; ISO dates on confirm and tracking; three currency wordings; directory cards are divs not links; closed day renders a full grid of greyed slots; install banner over content.
