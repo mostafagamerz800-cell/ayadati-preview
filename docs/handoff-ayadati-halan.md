@@ -2375,3 +2375,17 @@ Known facts to build it with:
 - Full address and the map button stay where the booking exists: the booking document keeps `address` + `mapsUrl`, and `track.html` prints both with its «موقع العيادة» button.
 - `book.html` carries an inline `CENTERS` map generated from `tools/gov-centers.json` (365 centers) so a center code prints as a name. The governorate table in `book.html` was left exactly as deployed: it maps EG19 → «أسوان» while the app's own table says الإسماعيلية, and his row must keep printing what it prints today until he answers the Aswan/Ismailia question. Two tables in the product disagree; only his answer settles his row.
 - Verified on the live page at 412: header «أسوان» (unchanged), zero directions links, zero elements outside the viewport, zero console errors.
+
+### Audit item — two governorate tables disagree (open, do not fix quietly)
+
+`book.html`'s inline `GOVS` table and the app's own governorate table disagree: EG19 is «أسوان» in `book.html` and «الإسماعيلية» in the app. His clinic is EG19 with an address field reading «اسوان», so his public page prints «أسوان» today because `book.html`'s table agrees with his record.
+
+He was asked and answered «مش هتفرق» — he does not care which. Decision: leave both tables and his record untouched.
+
+The risk to remember: any future page generation from the app's table will silently change what an affected clinic prints. That has to be a deliberate decision at the time, never a side effect of a regeneration. Audit both tables together before any such run.
+
+### Harness finding — the scripted sign-in was missing a step (not a session problem)
+
+The doctor sign-in is two steps. On `#/portal`, «تسجيل الدخول» opens a portal chooser («دخول بوابة المريض» / «دخول بوابة الاستقبال» / «دخول بوابة الدكتور»), and the page holds zero inputs and zero forms until one is pressed. The real form then appears at `#/doctor` with `#auth-email` and `#auth-password`; a real keyboard Enter on the password field gets past the login screen. Earlier attempts typed into nothing, which is why the only request was `/version.json`.
+
+Also: the install prompt overlays the page and blocks synthetic Puppeteer clicks — dispatch clicks in-page. Dashboard measurements still pending.
