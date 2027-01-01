@@ -2060,3 +2060,43 @@ Cleanup, verified in the Firebase console data browser after the fact:
   `users/zh3SFHdr41cukLl5shonm5HhjSw1`, `users/DY7GW7EcbrSeu4RJGBJ9j3XUaDr1`,
   `users/PAzFcoxOT5b0GIgPPXEVNiJFQhJ3` and `clinics/clinic-qaprint1`.
 - Nothing was left on the live project.
+
+## The join block was the title in the name, not a regression (2027-01-01 10:19)
+
+The rules refuse a clinic whose `doctorName` starts with a title:
+`!d.doctorName.matches('^(دكتور|دكتورة|د|Dr|dr|DR|Doctor|doctor)([.]|[[:space:]]).*')`, because the
+site adds «د.» itself when it shows the name. Both failing test runs typed the name as
+«د. منى اختبار»; the walk at 5:40 used a bare name. Nothing in the digits change or the bundle was
+implicated.
+
+Fixed in `join.html` (commits `72b892a`, `ba4c7c0`):
+- `bareName()` strips a leading «د.» / «دكتور» / «دكتورة» / «Dr.» / «Doctor» from the name, both in
+  the submit handler and again inside `writeClinic`, so a draft saved before the fix is clean too.
+- The name field has its own error line (`#j-doctor-msg`): the field says «اكتب اسم الدكتور بدون
+  اللقب» instead of letting the save fail, and when the title was stripped it says what will be
+  stored and that the site adds «د.» when it shows it.
+- The phone is validated on the page against the rule's own pattern `^\+201[0125][0-9]{8}$`.
+- The address is capped at 200 characters, the name at 100.
+- A refused save now says «تعذّر حفظ بيانات العيادة (خطأ 403)… راجع اسم الدكتور ورقم الموبايل
+  والعنوان», and logs the status and body to the console.
+
+Proven live: the whole walk with «د. منى اختبار» typed on purpose - account, mail verification,
+clinic `clinic-17gkexnxyh` written, member document 200, landed on `#/doctor`, and the stored
+document reads `doctorName: "منى اختبار"`, `name: "عيادة د. منى اختبار"`.
+
+## Print preview, before and after (2027-01-01 10:15)
+
+With a real clinic and a real prescription the patient's own «طباعة» was run twice on the same data.
+Before (`/downloads/print-before.png`, the pre-fix bundle served in place of the live one) the sheet
+read «المريض: mostafagamerz800+qa34». After (`/downloads/print-after.png`, the live bundle) it reads
+«المريض: مريض». Both from `users/{uid}/prescriptions`, the collection the doctor's visit save writes.
+
+## Cleanup, checked in the console (2027-01-01 10:19)
+
+Deleted: clinics `clinic-1n12rpwlw1` and `clinic-17gkexnxyh` (console, Delete document), users
+`rAlaJafvt8Tc3fuKHRPTORlGNw32`, `0B4nnAibNUNLumGY4nBqRNTmtKp1`, `uJ9htBc3GcTX82n6xdSB1jngjes1` and
+`users/uJ9ht…/prescriptions/qa-print-1` (console), and the three auth accounts (`+qa32`, `+qa33`,
+`+qa34`) through `accounts:delete`. Each of the six documents reads "This document does not exist, it
+will not appear in queries or snapshots" in the console afterwards, and none of the accounts signs in.
+`clinics` is back to the three real clinics. No directory rows were ever created - nothing was
+approved.
