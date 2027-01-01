@@ -1728,3 +1728,23 @@ not the app's wiring.
 What that means for the fix: do not try to make the SDK faster. The app should stop gating first
 paint on that callback - render the shell from the persisted session (or signed-out state) and
 reconcile when the callback arrives. Then the 4 s fallback can shrink or go.
+
+## Boot hold, second measurement (2027-01-01 04:15)
+
+The first probe was wrong (`apps:0` - a second module instance). Measured the app's own signal this
+time: polled `window.__ayAuthSeen`, which the bundle sets as the first statement of its
+`onAuthStateChanged` callback.
+
+Result, cold load, 412x823, no throttle: login screen 4.5 s, boot shell gone 5.0 s, and
+`__ayAuthSeen` never became 1 in 20 s. So the app's own auth callback does not fire at all in this
+browser, and the 4 s fallback is what shows the app.
+
+Not storage: on the same origin in the same browser, `indexedDB.open('firebaseLocalStorageDb')`
+succeeds in 26 ms and a plain DB in 46 ms. So the stall is in the SDK's auth-state resolution, not
+in IndexedDB and not in the app's data.
+
+What that means: shortening the timer would only change when the fallback fires; the underlying
+callback still never arrives. The fix is to stop gating first paint on it - read the persisted
+session synchronously from `localStorage['firebase:authUser:<key>:[DEFAULT]']`, render the right
+shell immediately, and reconcile when (if) the callback arrives. Measure with the same
+`__ayAuthSeen` / login-time pair afterwards.
