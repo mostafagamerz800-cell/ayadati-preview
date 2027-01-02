@@ -206,6 +206,12 @@ function screen(thread) {
         body: text.slice(0, 2000), createdAt: now, readAt: null
       });
       await updateDoc(thread, { lastMessageAt: now, updatedAt: now });
+      /* The clinic's devices are told by the same worker that sends booking alerts: it reads
+         this queue, and a row carries no message text, only which conversation and when. */
+      setDoc(doc(db, 'alerts', thread.id + '_' + now), {
+        clinicId: clinicId, threadId: thread.id, kind: 'message',
+        createdAt: now, status: 'new', handledAt: null
+      }).catch(() => {});
       m.value = '';
     } catch (e) {
       err.textContent = 'تعذّر إرسال الرسالة. حاول مرة أخرى.';
