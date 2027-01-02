@@ -554,7 +554,11 @@ async function confirmBooking() {
       clinicId: d.clinicId,
       doctorId: d.doctorId,
       doctorName: d.doctorName,
-      pricePiastres: d.pricePiastres === null ? 0 : d.pricePiastres
+      pricePiastres: d.pricePiastres === null ? 0 : d.pricePiastres,
+      // The address the patient typed, when he typed one: the confirmation and the reminder go
+      // there. The rules accept it only from the booking's own creator, and only when it looks
+      // like an address. No address, no field — the booking is the same as before.
+      ...(email ? { patientEmail: email } : {})
     });
     var skip = (new URLSearchParams(location.search).get("skip") || "").split(",");
     if (skip.indexOf("contact") < 0) batch.set(contactRef, { phone: phone, updatedAt: now });
