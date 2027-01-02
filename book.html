@@ -564,17 +564,13 @@ async function confirmBooking() {
     if (skip.indexOf("contact") < 0) batch.set(contactRef, { phone: phone, updatedAt: now });
     batch.set(counterRef, { next: next, lastBookingId: id });
     if (skip.indexOf("alert") < 0) batch.set(alertRef, { clinicId: d.clinicId, bookingId: id, createdAt: now, status: "new", handledAt: null });
+    // The reminder queue row, the same shape the app writes for a signed-in patient: this is what
+    // the mail sender reads, so without it a guest gets no confirmation and no reminder.
+    if (skip.indexOf("reminder") < 0) batch.set(doc(db, "reminders", id), { clinicId: d.clinicId, patientUid: state.uid, slotAt: s.at, status: "pending", createdAt: now });
     if (skip.indexOf("slot") < 0) { /* slot already added above */ }
     step("batch", [id, turn, next, s.slotId, phone].join("/"));
     await batch.commit();
     step("committed");
-    // The address rides on the booking's own contact record, next to the phone, so the clinic and
-    // the mail sender read it from one place. It is written after the booking commits: a refused
-    // address must never cost the patient his appointment.
-    if (email) {
-      try { await setDoc(contactRef, { email: email, updatedAt: Date.now() }, { merge: true }); step("emailSaved"); }
-      catch (e) { step("emailRefused", String((e && e.code) || e)); }
-    }
 
     var token = "";
     try {
