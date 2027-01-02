@@ -55,10 +55,11 @@
   .menu .soon { font-size: .7rem; background: #eef2ec; color: var(--dim); padding: 2px 8px; border-radius: 999px; }
   h1 { font-size: 1.22rem; margin: 4px 0 6px; }
   p.lead { color: var(--dim); font-size: .9rem; line-height: 1.75; margin: 0 0 16px; }
-  input[type=text], input[type=tel] {
+  input[type=text], input[type=tel], input[type=email] {
     width: 100%; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px;
     font: inherit; background: #fff; color: var(--ink);
   }
+  .opt { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 999px; background: #f4ecd6; color: #7a5a13; border: 1px solid #e4d6ac; font-size: .68rem; font-weight: 700; vertical-align: middle; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
   .doc { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
   .doc .who { flex: 1; min-width: 0; }
@@ -146,7 +147,9 @@
       <input type="text" id="pName" placeholder="اسمك" autocomplete="name">
       <label for="pPhone" style="display:block;font-size:.8rem;font-weight:700;color:var(--dim);margin:14px 0 6px">رقم الموبايل</label>
       <input type="tel" id="pPhone" placeholder="01xxxxxxxxx" inputmode="numeric" autocomplete="tel">
-      <div class="note">نحتاج رقمك لتتواصل العيادة معك، ولتصلك رسالة تأكيد الحجز.</div>
+      <label for="pEmail" style="display:block;font-size:.8rem;font-weight:700;color:var(--dim);margin:14px 0 6px">البريد الإلكتروني <span class="opt">اختياري</span></label>
+      <input type="email" id="pEmail" placeholder="name@example.com" autocomplete="email" inputmode="email" dir="ltr" style="text-align:left">
+      <div class="note">اختياري — بيتحفظ مع حجزك في العيادة. من غير بريد، حجزك بيكمل عادي.</div>
     </div>
     <button class="primary" id="confirmBtn">تأكيد الحجز</button>
     <div class="msg hidden" id="formMsg"></div>
@@ -161,6 +164,7 @@
       <div class="row"><span>الدكتور</span><span id="dDoctor"></span></div>
       <div class="row"><span>الميعاد</span><span id="dSlot"></span></div>
       <div class="row"><span>الاسم</span><span id="dName"></span></div>
+      <div class="row hidden" id="dEmailRow"><span>البريد الإلكتروني</span><span id="dEmail" dir="ltr" style="text-align:left"></span></div>
     </div>
     <div class="card">
       <b style="font-size:.94rem">تابع حجزك من أي جهاز</b>
@@ -485,8 +489,10 @@ async function confirmBooking() {
   if (state.busy) return;
   var name = (el("pName").value || "").trim().replace(/\s+/g, " ");
   var phone = normalisePhone(el("pPhone").value);
+  var email = (el("pEmail").value || "").trim().toLowerCase();
   if (name.length < 3) { say("formMsg", "اكتب اسمك بالكامل."); return; }
   if (!phone) { say("formMsg", "رقم الهاتف غير صحيح."); return; }
+  if (email && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) { say("formMsg", "البريد الإلكتروني مش مظبوط. صحّحه أو سيب الخانة فاضية."); return; }
   if (!state.uid) { say("formMsg", "الصفحة قيد التحميل، يُرجى المحاولة بعد لحظة."); return; }
 
   state.busy = true;
@@ -558,6 +564,13 @@ async function confirmBooking() {
     step("batch", [id, turn, next, s.slotId, phone].join("/"));
     await batch.commit();
     step("committed");
+    // The address rides on the booking's own contact record, next to the phone, so the clinic and
+    // the mail sender read it from one place. It is written after the booking commits: a refused
+    // address must never cost the patient his appointment.
+    if (email) {
+      try { await setDoc(contactRef, { email: email, updatedAt: Date.now() }, { merge: true }); step("emailSaved"); }
+      catch (e) { step("emailRefused", String((e && e.code) || e)); }
+    }
 
     var token = "";
     try {
@@ -592,6 +605,7 @@ async function confirmBooking() {
     el("dDoctor").textContent = d.doctorName;
     el("dSlot").textContent = arDate(s.date) + " — " + s.label;
     el("dName").textContent = name;
+    if (email && el("dEmailRow")) { el("dEmailRow").classList.remove("hidden"); el("dEmail").textContent = email; }
     show("step-done");
   } catch (e) {
     var code = (e && e.code) || "";
