@@ -172,7 +172,9 @@ function render(list) {
     const at = Number(m.createdAt) || 0;
     const d = dayLabel(at);
     if (d !== day) { html += '<div class="day">' + esc(d) + '</div>'; day = d; }
-    const mine = m.senderUid === uid;
+    /* The patient's own words on the right, the clinic's on the left: the role decides the
+       side, so a doctor who is also a patient of his own clinic still sees two sides. */
+    const mine = m.senderRole === 'patient';
     html += '<div class="bubble ' + (mine ? 'mine' : 'theirs') + '">' + esc(m.body)
       + '<span class="t">' + esc(latn(clock(at))) + (mine && m.readAt ? ' · تم القراءة' : '') + '</span></div>';
   });
